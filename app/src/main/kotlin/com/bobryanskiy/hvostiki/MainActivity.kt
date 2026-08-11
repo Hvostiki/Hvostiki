@@ -13,14 +13,12 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.core.net.toUri
-import androidx.navigation.compose.rememberNavController
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.bobryanskiy.hvostiki.core.ui.theme.AppTheme
 import com.bobryanskiy.hvostiki.core.viewmodel.SessionViewModel
 import com.bobryanskiy.hvostiki.presentation.navigation.AppNavGraph
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
-import kotlin.getValue
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {

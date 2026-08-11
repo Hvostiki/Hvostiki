@@ -88,7 +88,6 @@ import com.bobryanskiy.hvostiki.core.domain.model.DeathCause
 import com.bobryanskiy.hvostiki.core.domain.model.Pet
 import com.bobryanskiy.hvostiki.core.domain.model.PetAction
 import com.bobryanskiy.hvostiki.feature.pet.domain.usecase.MathTask
-import com.bobryanskiy.hvostiki.feature.pet.domain.usecase.MathTaskGeneratorUseCase
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
 

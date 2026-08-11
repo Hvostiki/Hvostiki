@@ -138,7 +138,6 @@ class PairActiveViewModel @Inject constructor(
     }
 
     override fun onCleared() {
-        super.onCleared()
         pairJob?.cancel()
     }
 }
