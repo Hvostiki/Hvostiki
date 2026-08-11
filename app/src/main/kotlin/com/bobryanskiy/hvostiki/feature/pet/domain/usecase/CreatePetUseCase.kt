@@ -1,0 +1,69 @@
+package com.bobryanskiy.hvostiki.feature.pet.domain.usecase
+
+import com.bobryanskiy.hvostiki.core.domain.error.PetError
+import com.bobryanskiy.hvostiki.core.domain.model.Pet
+import com.bobryanskiy.hvostiki.core.domain.model.PetLifeState
+import com.bobryanskiy.hvostiki.core.domain.model.PetLifeStatus
+import com.bobryanskiy.hvostiki.core.domain.model.PetProfile
+import com.bobryanskiy.hvostiki.core.domain.model.PetStats
+import com.bobryanskiy.hvostiki.core.domain.model.SyncStatus
+import com.bobryanskiy.hvostiki.core.domain.repository.SessionRepository
+import com.bobryanskiy.hvostiki.core.domain.result.DomainResult
+import com.bobryanskiy.hvostiki.core.domain.result.PetResult
+import com.bobryanskiy.hvostiki.core.domain.util.Clock
+import com.bobryanskiy.hvostiki.core.domain.util.IdGenerator
+import com.bobryanskiy.hvostiki.core.domain.util.NameLimits
+import com.bobryanskiy.hvostiki.feature.auth.domain.AuthRepository
+import com.bobryanskiy.hvostiki.feature.pet.domain.PetRepository
+import javax.inject.Inject
+
+class CreatePetUseCase @Inject constructor(
+    private val petRepository: PetRepository,
+    private val authRepository: AuthRepository,
+    private val sessionRepository: SessionRepository,
+    private val clock: Clock,
+    private val idGenerator: IdGenerator
+) {
+    companion object {
+        private const val INITIAL_STAT_VALUE = 80
+    }
+
+
+    suspend operator fun invoke(name: String): PetResult<String> {
+        val trimmed = name.trim()
+
+        if (trimmed.length !in NameLimits.PET_NAME_MIN..NameLimits.PET_NAME_MAX) {
+            return DomainResult.Failure(PetError.InvalidInput)
+        }
+
+        val ownerId = authRepository.getCurrentUserId()
+        val now = clock.currentTimeMillis()
+        val id = idGenerator.generate()
+
+        val newPet = Pet(
+            id = id,
+            profile = PetProfile(
+                name = trimmed,
+                ownerUserId = ownerId,
+                currentPairId = null,
+                createdAt = now,
+                abandonedAt = null
+            ),
+            stats = PetStats(
+                INITIAL_STAT_VALUE,
+                INITIAL_STAT_VALUE,
+                INITIAL_STAT_VALUE,
+                INITIAL_STAT_VALUE,
+                now
+            ),
+            lifeState = PetLifeState(PetLifeStatus.NORMAL, null),
+            syncStatus = SyncStatus.SYNCED
+        )
+
+        val saveResult = petRepository.createPet(newPet)
+        if (saveResult is DomainResult.Failure) return saveResult
+
+        sessionRepository.saveActivePetId(newPet.id)
+        return DomainResult.Success(newPet.id)
+    }
+}

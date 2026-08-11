@@ -1,6 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- App -->
-    <string name="app_name" translatable="false">Tamagotchi for Lovers</string>
+    <string name="app_name">Hvostiki</string>
 
     <!-- Common -->
     <string name="back">Back</string>
@@ -13,7 +14,7 @@
     <string name="close">Close</string>
 
     <!-- Main Screen -->
-    <string name="welcome_message">Welcome to Tamagotchi!</string>
+    <string name="welcome_message">Welcome to Hvostiki!</string>
     <string name="start_game">Start Game</string>
     <string name="connect_to_pair">Connect to Pair</string>
     <string name="my_pets">My Pets</string>

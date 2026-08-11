@@ -22,5 +22,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "TamagotchiForLovers"
+rootProject.name = "Hvostiki"
 include(":app")

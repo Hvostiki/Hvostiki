@@ -1,0 +1,103 @@
+package com.bobryanskiy.hvostiki.feature.pet.data.mapper
+
+import com.bobryanskiy.hvostiki.feature.pet.data.local.PetEntity
+import com.bobryanskiy.hvostiki.feature.pet.data.remote.LifeStateDto
+import com.bobryanskiy.hvostiki.feature.pet.data.remote.PetDto
+import com.bobryanskiy.hvostiki.feature.pet.data.remote.ProfileDto
+import com.bobryanskiy.hvostiki.feature.pet.data.remote.StatsDto
+import com.bobryanskiy.hvostiki.core.domain.model.DeathCause
+import com.bobryanskiy.hvostiki.core.domain.model.Pet
+import com.bobryanskiy.hvostiki.core.domain.model.PetLifeState
+import com.bobryanskiy.hvostiki.core.domain.model.PetLifeStatus
+import com.bobryanskiy.hvostiki.core.domain.model.PetProfile
+import com.bobryanskiy.hvostiki.core.domain.model.PetStats
+
+/**
+ * Firestore → Room
+ */
+fun PetDto.toEntity(petId: String): PetEntity {
+    val p = profile ?: ProfileDto()
+    val s = stats ?: StatsDto()
+    val l = lifeState ?: LifeStateDto()
+    return PetEntity(
+        id = petId,
+        name = p.name,
+        ownerUserId = p.ownerUserId,
+        currentPairId = p.currentPairId,
+        createdAt = p.createdAt,
+        lifeStatus = l.lifeStatus,
+        deathCause = l.deathCause,
+        abandonedAt = p.abandonedAt,
+        hunger = s.hunger,
+        energy = s.energy,
+        cleanliness = s.cleanliness,
+        happiness = s.happiness,
+        updatedAt = s.updatedAt,
+        syncStatus = "SYNCED"
+    )
+}
+
+/**
+ * Room → Domain
+ */
+fun PetEntity.toDomain(): Pet {
+    return Pet(
+        id = id,
+        profile = PetProfile(
+            name = name,
+            ownerUserId = ownerUserId,
+            currentPairId = currentPairId,
+            createdAt = createdAt,
+            abandonedAt = abandonedAt
+        ),
+        stats = PetStats(
+            hunger = hunger,
+            energy = energy,
+            cleanliness = cleanliness,
+            happiness = happiness,
+            updatedAt = updatedAt
+        ),
+        lifeState = PetLifeState(
+            status = PetLifeStatus.valueOf(lifeStatus),
+            deathCause = deathCause?.let { DeathCause.valueOf(it) }
+        )
+    )
+}
+
+/**
+ * Room → Firestore
+ */
+fun PetEntity.toDto(): PetDto = PetDto(
+    profile = ProfileDto(
+        name = name, ownerUserId = ownerUserId, currentPairId = currentPairId,
+        createdAt = createdAt, abandonedAt = abandonedAt
+    ),
+    stats = StatsDto(
+        hunger = hunger, energy = energy, cleanliness = cleanliness,
+        happiness = happiness, updatedAt = updatedAt
+    ),
+    lifeState = LifeStateDto(
+        lifeStatus = lifeStatus,
+        deathCause = deathCause
+    )
+)
+
+/**
+ * Domain → Room
+ */
+fun Pet.toEntity(): PetEntity = PetEntity(
+    id = this.id,
+    name = this.profile.name,
+    ownerUserId = this.profile.ownerUserId,
+    currentPairId = this.profile.currentPairId,
+    createdAt = this.profile.createdAt,
+    lifeStatus = this.lifeState.status.name,
+    deathCause = this.lifeState.deathCause?.name,
+    abandonedAt = this.profile.abandonedAt,
+    hunger = this.stats.hunger,
+    energy = this.stats.energy,
+    cleanliness = this.stats.cleanliness,
+    happiness = this.stats.happiness,
+    updatedAt = this.stats.updatedAt,
+    syncStatus = "SYNCED"
+)
