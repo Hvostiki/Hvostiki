@@ -16,23 +16,14 @@ import org.mockito.kotlin.mock
 @OptIn(ExperimentalCoroutinesApi::class)
 class PetViewModelTest {
 
-    private val testDispatcher = StandardTestDispatcher()
-
     private fun createViewModel(): PetViewModel {
         return PetViewModel(
             savedStateHandle = SavedStateHandle(mapOf("petId" to "pet-1")),
-            petRepository = mock(),
-            pairRepository = mock(),
-            applyActionUseCase = mock(),
-            checkPetLifeDecayUseCase = mock(),
-            accessController = mock(),
-            notificationsCoordinator = mock(),
+            stateDelegate = mock(),
+            lifecycleDelegate = mock(),
+            actionDelegate = mock(),
             taskGenerator = mock(),
             logger = mock(),
-            calculateLiveStatsUseCase = mock(),
-            clock = mock(),
-            sessionRepository = mock(),
-            userRepository = mock(),
             ioDispatcher = testDispatcher
         )
     }
@@ -47,6 +38,8 @@ class PetViewModelTest {
         assertEquals(PetAction.Feed, dialog?.action)
         assertEquals(false, dialog?.isProcessing)
     }
+    private val testDispatcher = StandardTestDispatcher()
+
 
     @Test
     fun `onDialogDismiss should close dialog`() = runTest {

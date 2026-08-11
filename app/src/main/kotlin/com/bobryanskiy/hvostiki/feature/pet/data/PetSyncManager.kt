@@ -14,6 +14,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.time.Duration.Companion.milliseconds
 
 @Singleton
 class PetSyncManager @Inject constructor(
@@ -103,7 +104,7 @@ class PetSyncManager @Inject constructor(
             } catch (e: Exception) {
                 logger.e(TAG, "Sync attempt ${attempt + 1}/$MAX_RETRIES failed for $petId", e)
                 if (attempt < MAX_RETRIES - 1) {
-                    delay(retryDelay)
+                    delay(retryDelay.milliseconds)
                     retryDelay = (retryDelay * 2).coerceAtMost(MAX_RETRY_DELAY_MS)
                 }
             }
