@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- App -->
-    <!--    <string name="app_name">Тамагочи для Влюбленных</string>-->
+    <string name="app_name">Хвостики</string>
 
     <!-- Common -->
     <string name="back">Назад</string>

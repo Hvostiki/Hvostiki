@@ -25,5 +25,5 @@
 # Firebase
 -keep class com.google.firebase.** { *; }
 
--keep class com.github.bobryanskiy.tamagotchiforlovers.data.remote.dto.** { *; }
--keep class com.github.bobryanskiy.tamagotchiforlovers.domain.model.** { *; }
+-keep class com.bobryanskiy.hvostiki.data.remote.dto.** { *; }
+-keep class com.bobryanskiy.hvostiki.domain.model.** { *; }

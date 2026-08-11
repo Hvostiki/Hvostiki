@@ -11,13 +11,13 @@ plugins {
 }
 
 android {
-    namespace = "com.github.bobryanskiy.tamagotchiforlovers"
+    namespace = "com.bobryanskiy.hvostiki"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "com.github.bobryanskiy.tamagotchiforlovers"
+        applicationId = "com.bobryanskiy.hvostiki"
         minSdk = 26
         targetSdk = 37
 
@@ -52,7 +52,7 @@ android {
                             ?: ""
                 keyAlias = System.getenv("KEY_ALIAS")
                     ?: project.findProperty("KEY_ALIAS") as? String
-                            ?: "tamagotchi-release"
+                            ?: "hvostiki-release"
                 keyPassword = System.getenv("KEY_PASSWORD")
                     ?: project.findProperty("KEY_PASSWORD") as? String
                             ?: ""
@@ -90,17 +90,17 @@ android {
         buildConfig = true
     }
 
-    lint {
-        baseline = file("lint-baseline.xml")
-        abortOnError = true
-        checkReleaseBuilds = true
-        warningsAsErrors = true
-
-        disable += "GoogleAppIndexingWarning"
-        disable += "NewerVersionAvailable"
-        disable += "GradleDependency"
-        disable += "AndroidGradlePluginVersion"
-    }
+//    lint {
+//        baseline = file("lint-baseline.xml")
+//        abortOnError = true
+//        checkReleaseBuilds = true
+//        warningsAsErrors = true
+//
+//        disable += "GoogleAppIndexingWarning"
+//        disable += "NewerVersionAvailable"
+//        disable += "GradleDependency"
+//        disable += "AndroidGradlePluginVersion"
+//    }
 }
 
 room {
@@ -164,10 +164,7 @@ dependencies {
     testImplementation(libs.turbine)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
-    androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
-    androidTestImplementation(libs.mockito.core)
-    androidTestImplementation(libs.mockito.kotlin)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

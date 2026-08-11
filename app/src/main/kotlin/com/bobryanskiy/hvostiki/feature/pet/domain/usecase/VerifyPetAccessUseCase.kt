@@ -1,0 +1,43 @@
+package com.bobryanskiy.hvostiki.feature.pet.domain.usecase
+
+import com.bobryanskiy.hvostiki.core.domain.model.PairStatus
+import com.bobryanskiy.hvostiki.core.domain.model.Pet
+import com.bobryanskiy.hvostiki.feature.pair.domain.PairRepository
+import com.bobryanskiy.hvostiki.feature.auth.domain.UserRepository
+import com.bobryanskiy.hvostiki.core.domain.result.DomainResult
+import javax.inject.Inject
+
+sealed class AccessResult {
+    data object Owner : AccessResult()
+    data object CoOwner : AccessResult()
+    data object NoAccess : AccessResult()
+    data object Unknown : AccessResult()
+}
+
+class VerifyPetAccessUseCase @Inject constructor(
+    private val userRepository: UserRepository,
+    private val pairRepository: PairRepository
+) {
+    suspend operator fun invoke(pet: Pet): AccessResult {
+        val currentUserId = userRepository.getCurrentUserId() ?: return AccessResult.Unknown
+
+        if (pet.profile.ownerUserId == currentUserId) {
+            return AccessResult.Owner
+        }
+
+        val pairId = pet.profile.currentPairId ?: return AccessResult.NoAccess
+
+        val pairResult = pairRepository.getPair(pairId)
+        if (pairResult is DomainResult.Success) {
+            val pair = pairResult.data
+            if (pair != null &&
+                pair.status == PairStatus.ACTIVE &&
+                (pair.userId1 == currentUserId || pair.userId2 == currentUserId)
+            ) {
+                return AccessResult.CoOwner
+            }
+        }
+
+        return AccessResult.NoAccess
+    }
+}
