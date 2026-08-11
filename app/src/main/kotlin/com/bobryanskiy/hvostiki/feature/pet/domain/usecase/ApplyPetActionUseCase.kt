@@ -38,7 +38,7 @@ class ApplyPetActionUseCase @Inject constructor(
         if (wouldCauseDeath(newStats, config)) {
             return DomainResult.Failure(PetError.ActionWouldKillPet)
         }
-        val newState = evaluateStateUseCase(newStats, currentTime)
+        val newState = evaluateStateUseCase(newStats)
 
         val statsResult = petRepository.updateStats(
             petId = petId,

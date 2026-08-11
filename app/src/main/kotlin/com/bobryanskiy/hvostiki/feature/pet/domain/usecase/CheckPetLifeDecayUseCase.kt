@@ -23,7 +23,7 @@ class CheckPetLifeDecayUseCase @Inject constructor(
 
         val currentTime = clock.currentTimeMillis()
         val decayedPet = calculateLiveStatsUseCase(pet, currentTime)
-        val newState = evaluatePetCriticalStateUseCase(decayedPet.stats, currentTime)
+        val newState = evaluatePetCriticalStateUseCase(decayedPet.stats)
         val hasChanged = newState.status != pet.lifeState.status
 
         return DecayCheckResult(

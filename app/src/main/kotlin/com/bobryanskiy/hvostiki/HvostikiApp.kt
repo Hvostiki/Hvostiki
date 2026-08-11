@@ -3,7 +3,7 @@ package com.bobryanskiy.hvostiki
 import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
-import com.bobryanskiy.hvostiki.core.work.SyncScheduler
+import com.bobryanskiy.hvostiki.feature.pet.work.SyncScheduler
 import dagger.hilt.android.HiltAndroidApp
 import timber.log.Timber
 import javax.inject.Inject
@@ -36,5 +36,6 @@ class HvostikiApp : Application(), Configuration.Provider {
 
         // 3. Планируем периодическую синхронизацию
         syncScheduler.schedulePeriodicSync()
+        syncScheduler.scheduleImmediateSync()
     }
 }

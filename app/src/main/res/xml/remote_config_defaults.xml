@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<defaultsMap>
+    <entry><key>seconds_per_hunger_point</key><value>1</value></entry>
+    <entry><key>seconds_per_energy_point</key><value>120</value></entry>
+    <entry><key>seconds_per_cleanliness_point</key><value>60</value></entry>
+    <entry><key>seconds_per_happiness_point</key><value>60</value></entry>
+
+    <entry><key>critical_threshold</key><value>15</value></entry>
+    <entry><key>warning_threshold</key><value>30</value></entry>
+    <entry><key>death_threshold</key><value>0</value></entry>
+
+    <entry><key>feed_hunger_boost</key><value>30</value></entry>
+    <entry><key>feed_happiness_boost</key><value>10</value></entry>
+    <entry><key>feed_energy_cost</key><value>2</value></entry>
+    <entry><key>feed_cleanliness_cost</key><value>1</value></entry>
+
+    <entry><key>play_happiness_boost</key><value>25</value></entry>
+    <entry><key>play_energy_cost</key><value>5</value></entry>
+    <entry><key>play_hunger_cost</key><value>3</value></entry>
+    <entry><key>play_cleanliness_cost</key><value>2</value></entry>
+
+    <entry><key>clean_cleanliness_boost</key><value>40</value></entry>
+    <entry><key>clean_energy_cost</key><value>3</value></entry>
+    <entry><key>clean_happiness_cost</key><value>2</value></entry>
+
+    <entry><key>rest_energy_boost</key><value>35</value></entry>
+    <entry><key>rest_hunger_cost</key><value>3</value></entry>
+
+    <entry><key>default_alarm_interval_ms</key><value>3600000</value></entry>
+    <entry><key>debug_alarm_interval_ms</key><value>30000</value></entry>
+    <entry><key>min_alarm_interval_ms</key><value>60000</value></entry>
+
+    <entry><key>life_state_check_interval_ms</key><value>30000</value></entry>
+    <entry><key>death_prevention_threshold</key><value>5</value></entry>
+    <entry><key>invite_validity_ms</key><value>300000</value></entry>
+</defaultsMap>

@@ -1,7 +1,6 @@
 package com.bobryanskiy.hvostiki.feature.pet.domain.usecase
 
 import com.bobryanskiy.hvostiki.core.domain.model.Pet
-import com.bobryanskiy.hvostiki.core.domain.repository.SessionRepository
 import com.bobryanskiy.hvostiki.core.domain.result.DomainResult
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.bobryanskiy.hvostiki.feature.auth.domain.UserRepository
@@ -20,7 +19,6 @@ class HandlePetDeathUseCase @Inject constructor(
     private val endSessionUseCase: EndSessionUseCase,
     private val petRepository: PetRepository,
     private val userRepository: UserRepository,
-    private val sessionRepository: SessionRepository,
     private val logger: AppLogger
 ) {
 
@@ -40,7 +38,6 @@ class HandlePetDeathUseCase @Inject constructor(
                     logger.d(TAG, "✅ Pair $pairId marked as ENDED")
                     runCatching { petRepository.updatePairId(pet.id, null) }
                     runCatching { userRepository.updateUserSession(userId, pet.id, null) }
-                    runCatching { sessionRepository.clearActivePairId() }
                 }
                 is DomainResult.Failure -> {
                     logger.e(TAG, "⚠️ Failed to end pair after pet death: ${result.error}")

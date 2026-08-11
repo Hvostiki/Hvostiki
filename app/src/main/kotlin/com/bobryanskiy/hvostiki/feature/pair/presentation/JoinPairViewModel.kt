@@ -116,9 +116,7 @@ class JoinPairViewModel @Inject constructor(
         if (petPair.userId2 == currentUserId) {
             viewModelScope.launch {
                 val petId = petPair.currentPetId
-                sessionRepository.saveActivePairId(petPair.id)
                 sessionRepository.saveActivePetId(petId)
-                sessionRepository.savePairStatus(petPair.status.name)
                 userRepository.updateUserSession(currentUserId, petId, petPair.id)
 
                 _uiState.value = JoinPairUiState.Joined(pairId = petPair.id, petId = petId)

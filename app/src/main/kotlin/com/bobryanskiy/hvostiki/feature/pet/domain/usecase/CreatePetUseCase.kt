@@ -7,6 +7,7 @@ import com.bobryanskiy.hvostiki.core.domain.model.PetLifeStatus
 import com.bobryanskiy.hvostiki.core.domain.model.PetProfile
 import com.bobryanskiy.hvostiki.core.domain.model.PetStats
 import com.bobryanskiy.hvostiki.core.domain.model.SyncStatus
+import com.bobryanskiy.hvostiki.core.domain.repository.BalanceConfigRepository
 import com.bobryanskiy.hvostiki.core.domain.repository.SessionRepository
 import com.bobryanskiy.hvostiki.core.domain.result.DomainResult
 import com.bobryanskiy.hvostiki.core.domain.result.PetResult
@@ -21,14 +22,10 @@ class CreatePetUseCase @Inject constructor(
     private val petRepository: PetRepository,
     private val authRepository: AuthRepository,
     private val sessionRepository: SessionRepository,
+    private val balanceConfigRepository: BalanceConfigRepository,
     private val clock: Clock,
     private val idGenerator: IdGenerator
 ) {
-    companion object {
-        private const val INITIAL_STAT_VALUE = 80
-    }
-
-
     suspend operator fun invoke(name: String): PetResult<String> {
         val trimmed = name.trim()
 
@@ -39,6 +36,7 @@ class CreatePetUseCase @Inject constructor(
         val ownerId = authRepository.getCurrentUserId()
         val now = clock.currentTimeMillis()
         val id = idGenerator.generate()
+        val initialStat = balanceConfigRepository.get().initialStatValue
 
         val newPet = Pet(
             id = id,
@@ -50,14 +48,12 @@ class CreatePetUseCase @Inject constructor(
                 abandonedAt = null
             ),
             stats = PetStats(
-                INITIAL_STAT_VALUE,
-                INITIAL_STAT_VALUE,
-                INITIAL_STAT_VALUE,
-                INITIAL_STAT_VALUE,
-                now
-            ),
-            lifeState = PetLifeState(PetLifeStatus.NORMAL, null),
-            syncStatus = SyncStatus.SYNCED
+                initialStat,
+                initialStat,
+                initialStat,
+                initialStat,
+                now),
+            lifeState = PetLifeState(PetLifeStatus.NORMAL, null)
         )
 
         val saveResult = petRepository.createPet(newPet)

@@ -4,9 +4,7 @@ data class Pet(
     val id: String,
     val profile: PetProfile,
     val stats: PetStats,
-    val lifeState: PetLifeState,
-    val syncStatus: SyncStatus = SyncStatus.SYNCED
-    // val progression: PetProgression
+    val lifeState: PetLifeState
 )
 
 data class PetProfile(
@@ -61,19 +59,11 @@ data class PetStats(
     }
 }
 
-//data class PetProgression(
-//    val level: Int,
-//    val xp: Int,
-//    val evolutionStage: String,
-//    val updatedAt: Long
-//)
-
 data class PetLifeState(
     val status: PetLifeStatus,
-    //val recoveryEndTime: Long? = null,
     val deathCause: DeathCause? = null
 ) {
-    fun isTerminal(): Boolean = status == PetLifeStatus.DEAD// || status == PetLifeStatus.ESCAPED
+    fun isTerminal(): Boolean = status == PetLifeStatus.DEAD
 }
 
 enum class PetLifeStatus {

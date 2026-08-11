@@ -4,6 +4,9 @@ import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.bobryanskiy.hvostiki.core.domain.model.DeathCause
+import com.bobryanskiy.hvostiki.core.domain.model.PetLifeStatus
+import com.bobryanskiy.hvostiki.core.domain.model.SyncStatus
 
 @Entity(
     tableName = "pets",
@@ -22,8 +25,8 @@ data class PetEntity(
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "abandoned_at") val abandonedAt: Long?,
 
-    @ColumnInfo(name = "life_status") val lifeStatus: String,
-    @ColumnInfo(name = "death_cause") val deathCause: String?,
+    @ColumnInfo(name = "life_status") val lifeStatus: PetLifeStatus,
+    @ColumnInfo(name = "death_cause") val deathCause: DeathCause?,
 
     @ColumnInfo(name = "hunger") val hunger: Int,
     @ColumnInfo(name = "energy") val energy: Int,
@@ -31,29 +34,5 @@ data class PetEntity(
     @ColumnInfo(name = "happiness") val happiness: Int,
 
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
-    @ColumnInfo(name = "sync_status") val syncStatus: String = "SYNCED"
-) {
-    companion object {
-        fun createNew(
-            petId: String,
-            name: String,
-            ownerUserId: String?,
-            syncStatus: String = "PENDING"
-        ): PetEntity = PetEntity(
-            id = petId,
-            name = name,
-            ownerUserId = ownerUserId,
-            currentPairId = null,
-            createdAt = System.currentTimeMillis(),
-            lifeStatus = "NORMAL",
-            deathCause = null,
-            abandonedAt = null,
-            hunger = 80,
-            energy = 80,
-            cleanliness = 80,
-            happiness = 80,
-            updatedAt = System.currentTimeMillis(),
-            syncStatus = syncStatus
-        )
-    }
-}
+    @ColumnInfo(name = "sync_status") val syncStatus: SyncStatus = SyncStatus.SYNCED
+)

@@ -1,4 +1,4 @@
-package com.bobryanskiy.hvostiki.core.work
+package com.bobryanskiy.hvostiki.feature.pet.work
 
 import android.content.Context
 import androidx.hilt.work.HiltWorker

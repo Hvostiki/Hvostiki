@@ -1,13 +1,13 @@
-package com.bobryanskiy.hvostiki.core.work
+package com.bobryanskiy.hvostiki.feature.pet.work
 
 import android.content.Context
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
-import com.bobryanskiy.hvostiki.core.logging.AppLogger
-import com.bobryanskiy.hvostiki.feature.pet.data.PetSyncManager
-import com.bobryanskiy.hvostiki.feature.auth.domain.AuthRepository
 import com.bobryanskiy.hvostiki.core.domain.result.DomainResult
+import com.bobryanskiy.hvostiki.core.logging.AppLogger
+import com.bobryanskiy.hvostiki.feature.auth.domain.AuthRepository
+import com.bobryanskiy.hvostiki.feature.pet.data.PetSyncManager
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 

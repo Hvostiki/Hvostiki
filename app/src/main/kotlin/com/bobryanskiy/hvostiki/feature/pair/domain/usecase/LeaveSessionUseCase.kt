@@ -51,8 +51,6 @@ class LeaveSessionUseCase @Inject constructor(
             return leaveResult
         }
 
-        clearUserSession()
-
         runCatching {
             userRepository.updateUserSession(userId, petId = null, pairId = null)
         }.onFailure { e ->

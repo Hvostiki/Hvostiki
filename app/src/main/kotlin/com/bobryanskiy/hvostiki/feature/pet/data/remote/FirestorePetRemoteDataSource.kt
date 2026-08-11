@@ -1,5 +1,6 @@
 package com.bobryanskiy.hvostiki.feature.pet.data.remote
 
+import com.bobryanskiy.hvostiki.core.domain.util.Clock
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.bobryanskiy.hvostiki.data.remote.PetKeys
 import com.google.firebase.firestore.FirebaseFirestore
@@ -18,9 +19,6 @@ class FirestorePetRemoteDataSource @Inject constructor(
 
     companion object {
         private const val TAG = "FirestoreDS"
-        private const val MAX_RETRY_ATTEMPTS = 10L
-        private const val BASE_DELAY_MS = 2_000L
-        private const val MAX_DELAY_MS = 30_000L
     }
 
     override fun observePet(petId: String): Flow<PetDto?> = callbackFlow {
@@ -128,20 +126,5 @@ class FirestorePetRemoteDataSource @Inject constructor(
         return snapshot.documents.mapNotNull { doc ->
             doc.toObject(PetDto::class.java)?.let { doc.id to it }
         }
-    }
-
-    override suspend fun batchMigrateOwnerUserId(oldOwnerId: String?, newOwnerId: String) {
-        val batch = db.batch()
-        val query = if (oldOwnerId == null) {
-            db.collection("pets").whereEqualTo(PetKeys.PROFILE_OWNER_USER_ID, "")
-        } else {
-            db.collection("pets").whereEqualTo(PetKeys.PROFILE_OWNER_USER_ID, oldOwnerId)
-        }
-
-        query.get().await().documents.forEach { doc ->
-            batch.update(doc.reference, PetKeys.PROFILE_OWNER_USER_ID, newOwnerId)
-            batch.update(doc.reference, PetKeys.STATS_UPDATED_AT, System.currentTimeMillis())
-        }
-        batch.commit().await()
     }
 }
