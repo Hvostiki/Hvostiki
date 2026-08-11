@@ -89,7 +89,6 @@ class CriticalStateReceiver : BroadcastReceiver() {
             } catch (e: Exception) {
                 logger.e(TAG, "Receiver error", e)
             } finally {
-                // ✅ ОБЯЗАТЕЛЬНО: завершаем ресивер после работы
                 pendingResult.finish()
             }
         }

@@ -8,7 +8,7 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
-import com.bobryanskiy.hvostiki.core.work.RescheduleAlarmsWorker
+import com.bobryanskiy.hvostiki.feature.pet.work.RescheduleAlarmsWorker
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 

@@ -26,7 +26,8 @@ class CalculateLiveStatsUseCase @Inject constructor(
         val cleanlinessDrop = (elapsedSeconds / config.secondsPerCleanlinessPoint).toInt()
         val happinessDrop = (elapsedSeconds / config.secondsPerHappinessPoint).toInt()
 
-        if (hungerDrop == 0 && energyDrop == 0) return pet
+        if (hungerDrop == 0 && energyDrop == 0 &&
+            cleanlinessDrop == 0 && happinessDrop == 0) return pet
 
         val newStats = PetStats(
             hunger = (pet.stats.hunger - hungerDrop).coerceIn(0, 100),

@@ -1,13 +1,16 @@
 package com.bobryanskiy.hvostiki.feature.pet.data
 
 import com.bobryanskiy.hvostiki.core.domain.error.SyncError
+import com.bobryanskiy.hvostiki.core.domain.model.SyncStatus
 import com.bobryanskiy.hvostiki.core.domain.result.DomainResult
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.bobryanskiy.hvostiki.di.IoDispatcher
 import com.bobryanskiy.hvostiki.feature.auth.domain.AuthRepository
 import com.bobryanskiy.hvostiki.feature.pet.data.local.LocalPetDataSource
+import com.bobryanskiy.hvostiki.feature.pet.data.local.PetEntity
 import com.bobryanskiy.hvostiki.feature.pet.data.mapper.toDto
 import com.bobryanskiy.hvostiki.feature.pet.data.mapper.toEntity
+import com.bobryanskiy.hvostiki.feature.pet.data.remote.PetDto
 import com.bobryanskiy.hvostiki.feature.pet.data.remote.PetRemoteDataSource
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.delay
@@ -29,6 +32,75 @@ class PetSyncManager @Inject constructor(
         private const val MAX_RETRIES = 3
         private const val INITIAL_RETRY_DELAY_MS = 1_000L
         private const val MAX_RETRY_DELAY_MS = 10_000L
+    }
+
+    /**
+     * Resolves conflict between local and remote pet using last-write-wins strategy.
+     * Used by both real-time observer and manual sync.
+     *
+     * @return Synced entity (always has syncStatus = SYNCED)
+     */
+    suspend fun resolveConflict(petId: String, remoteDto: PetDto?): PetEntity {
+        val localEntity = local.getPet(petId)
+
+        return when {
+            remoteDto == null -> {
+                logger.d(TAG, "🆕 Pet $petId not in cloud, creating")
+                if (localEntity != null) {
+                    remote.upsertPet(petId, localEntity.toDto())
+                    localEntity.copy(syncStatus = SyncStatus.SYNCED)
+                } else {
+                    throw IllegalStateException("Pet $petId disappeared from local DB")
+                }
+            }
+            localEntity == null -> {
+                logger.d(TAG, "⬇️ Pet $petId not in local, pulling from cloud")
+                remoteDto.toEntity(petId).copy(syncStatus = SyncStatus.SYNCED)
+            }
+            localEntity.updatedAt > (remoteDto.stats?.updatedAt ?: 0L) -> {
+                logger.d(TAG, "⬆️ Local newer, pushing to cloud")
+                remote.upsertPet(petId, localEntity.toDto())
+                localEntity.copy(syncStatus = SyncStatus.SYNCED)
+            }
+            (remoteDto.stats?.updatedAt ?: 0L) > localEntity.updatedAt -> {
+                logger.d(TAG, "⬇️ Remote newer, pulling to local")
+                remoteDto.toEntity(petId).copy(syncStatus = SyncStatus.SYNCED)
+            }
+            else -> {
+                logger.d(TAG, "✅ Versions match, marking SYNCED")
+                localEntity.copy(syncStatus = SyncStatus.SYNCED)
+            }
+        }
+    }
+
+    /**
+     * Overload for manual sync (syncPetById) where we already have localEntity.
+     */
+    suspend fun resolveConflict(
+        petId: String,
+        remoteDto: PetDto?,
+        localEntity: PetEntity
+    ): PetEntity {
+        return when {
+            remoteDto == null -> {
+                logger.d(TAG, "🆕 Pet $petId not in cloud, creating")
+                remote.upsertPet(petId, localEntity.toDto())
+                localEntity.copy(syncStatus = SyncStatus.SYNCED)
+            }
+            localEntity.updatedAt > (remoteDto.stats?.updatedAt ?: 0L) -> {
+                logger.d(TAG, "⬆️ Local newer, pushing to cloud")
+                remote.upsertPet(petId, localEntity.toDto())
+                localEntity.copy(syncStatus = SyncStatus.SYNCED)
+            }
+            (remoteDto.stats?.updatedAt ?: 0L) > localEntity.updatedAt -> {
+                logger.d(TAG, "⬇️ Remote newer, pulling to local")
+                remoteDto.toEntity(petId).copy(syncStatus = SyncStatus.SYNCED)
+            }
+            else -> {
+                logger.d(TAG, "✅ Versions match, marking SYNCED")
+                localEntity.copy(syncStatus = SyncStatus.SYNCED)
+            }
+        }
     }
 
     suspend fun syncPending(): DomainResult<Int, SyncError> = withContext(io) {
@@ -74,30 +146,11 @@ class PetSyncManager @Inject constructor(
         repeat(MAX_RETRIES) { attempt ->
             try {
                 val remoteDto = remote.getPet(petId)
+                val localEntity = local.getPet(petId)
+                    ?: throw IllegalStateException("Pet disappeared during sync")
 
-                when {
-                    remoteDto == null -> {
-                        logger.d(TAG, "🆕 Pet $petId not in cloud, creating")
-                        val localEntity = local.getPet(petId) ?: throw IllegalStateException("Pet disappeared")
-                        remote.upsertPet(petId, localEntity.toDto())
-                        local.markSynced(petId)
-                    }
-                    localTimestamp > (remoteDto.stats?.updatedAt ?: 0L) -> {
-                        logger.d(TAG, "⬆️ Local newer, pushing")
-                        val localEntity = local.getPet(petId) ?: throw IllegalStateException("Pet disappeared")
-                        remote.upsertPet(petId, localEntity.toDto())
-                        local.markSynced(petId)
-                    }
-                    (remoteDto.stats?.updatedAt ?: 0L) > localTimestamp -> {
-                        logger.d(TAG, "⬇️ Remote newer, pulling")
-                        val syncedEntity = remoteDto.toEntity(petId).copy(syncStatus = "SYNCED")
-                        local.savePet(syncedEntity)
-                    }
-                    else -> {
-                        logger.d(TAG, "✅ Versions match, marking SYNCED")
-                        local.markSynced(petId)
-                    }
-                }
+                val syncedEntity = resolveConflict(petId, remoteDto, localEntity)
+                local.savePet(syncedEntity)
 
                 return DomainResult.Success(Unit)
 

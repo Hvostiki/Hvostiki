@@ -52,8 +52,6 @@ class EndSessionUseCase @Inject constructor(
             logger.w(tag, "Failed to clear pet's currentPairId: ${e.message}")
         }
 
-        clearUserSession()
-
         logger.d(tag, "✅ Pair $pairId ended by host $callerId")
         return DomainResult.Success(Unit)
     }

@@ -66,16 +66,4 @@ abstract class BaseSessionUseCase(
         }
         return DomainResult.Success(Unit)
     }
-
-    /**
-     * Очищает локальную сессию пользователя.
-     */
-    protected suspend fun clearUserSession() {
-        runCatching {
-            sessionRepository.clearActivePairId()
-            sessionRepository.clearPairStatus()
-        }.onFailure { e ->
-            logger.w(tag, "Failed to clear session: ${e.message}")
-        }
-    }
 }

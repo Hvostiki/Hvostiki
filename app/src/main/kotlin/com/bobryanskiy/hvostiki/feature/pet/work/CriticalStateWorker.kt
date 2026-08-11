@@ -1,11 +1,10 @@
-package com.bobryanskiy.hvostiki.core.work
+package com.bobryanskiy.hvostiki.feature.pet.work
 
 import android.content.Context
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
-import com.bobryanskiy.hvostiki.feature.pet.work.PetNotificationWorker
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 

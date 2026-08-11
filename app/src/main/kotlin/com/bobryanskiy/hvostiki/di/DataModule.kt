@@ -84,24 +84,4 @@ abstract class DataModule {
 
     @Binds @Singleton
     abstract fun bindStringResourceProvider(impl: ResourceStringProvider): StringProvider
-
-    // ─── Providers (то что нельзя через @Binds) ─────────────────────
-    companion object {
-        @Provides @Singleton
-        fun provideLocalPetDataSource(petDao: PetDao): LocalPetDataSource =
-            RoomLocalPetDataSource(petDao)
-
-        @Provides @Singleton
-        fun provideLocalPairDataSource(pairDao: PairDao): LocalPairDataSource =
-            RoomLocalPairDataSource(pairDao)
-
-        @Provides @Singleton
-        fun provideSyncManager(
-            local: LocalPetDataSource,
-            remote: PetRemoteDataSource,
-            auth: AuthRepository,
-            logger: AppLogger,
-            @IoDispatcher io: CoroutineDispatcher
-        ): PetSyncManager = PetSyncManager(local, remote, auth, logger, io)
-    }
 }

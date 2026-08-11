@@ -102,11 +102,6 @@ class NotificationHelper @Inject constructor(
             .setContentTitle(data.title)
             .setContentText(data.message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(data.message))
-            .setDefaults(NotificationCompat.DEFAULT_ALL)
-            .setPriority(
-                if (data.isUrgent) NotificationCompat.PRIORITY_MAX
-                else NotificationCompat.PRIORITY_DEFAULT
-            )
             .setContentIntent(pendingIntent)
             .setAutoCancel(true)
             .build()

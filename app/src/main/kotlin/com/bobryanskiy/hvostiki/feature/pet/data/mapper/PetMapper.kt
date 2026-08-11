@@ -1,19 +1,24 @@
 package com.bobryanskiy.hvostiki.feature.pet.data.mapper
 
-import com.bobryanskiy.hvostiki.feature.pet.data.local.PetEntity
-import com.bobryanskiy.hvostiki.feature.pet.data.remote.LifeStateDto
-import com.bobryanskiy.hvostiki.feature.pet.data.remote.PetDto
-import com.bobryanskiy.hvostiki.feature.pet.data.remote.ProfileDto
-import com.bobryanskiy.hvostiki.feature.pet.data.remote.StatsDto
 import com.bobryanskiy.hvostiki.core.domain.model.DeathCause
 import com.bobryanskiy.hvostiki.core.domain.model.Pet
 import com.bobryanskiy.hvostiki.core.domain.model.PetLifeState
 import com.bobryanskiy.hvostiki.core.domain.model.PetLifeStatus
 import com.bobryanskiy.hvostiki.core.domain.model.PetProfile
 import com.bobryanskiy.hvostiki.core.domain.model.PetStats
+import com.bobryanskiy.hvostiki.core.domain.model.SyncStatus
+import com.bobryanskiy.hvostiki.feature.pet.data.local.PetEntity
+import com.bobryanskiy.hvostiki.feature.pet.data.remote.LifeStateDto
+import com.bobryanskiy.hvostiki.feature.pet.data.remote.PetDto
+import com.bobryanskiy.hvostiki.feature.pet.data.remote.ProfileDto
+import com.bobryanskiy.hvostiki.feature.pet.data.remote.StatsDto
 
 /**
- * Firestore → Room
+ * Firestore → Room.
+ *
+ * DTO — антикоррозийный слой: строки из облака превращаются
+ * в enum ЗДЕСЬ, с безопасным фолбэком (старый клиент не должен
+ * крашиться на новых статусах из облака).
  */
 fun PetDto.toEntity(petId: String): PetEntity {
     val p = profile ?: ProfileDto()
@@ -25,79 +30,93 @@ fun PetDto.toEntity(petId: String): PetEntity {
         ownerUserId = p.ownerUserId,
         currentPairId = p.currentPairId,
         createdAt = p.createdAt,
-        lifeStatus = l.lifeStatus,
-        deathCause = l.deathCause,
+        lifeStatus = l.lifeStatus.toLifeStatus(),
+        deathCause = l.deathCause?.toDeathCause(),
         abandonedAt = p.abandonedAt,
         hunger = s.hunger,
         energy = s.energy,
         cleanliness = s.cleanliness,
         happiness = s.happiness,
         updatedAt = s.updatedAt,
-        syncStatus = "SYNCED"
+        syncStatus = SyncStatus.SYNCED
     )
 }
 
 /**
- * Room → Domain
+ * Room → Domain.
+ * Чистый маппинг: entity уже хранит enum.
  */
-fun PetEntity.toDomain(): Pet {
-    return Pet(
-        id = id,
-        profile = PetProfile(
-            name = name,
-            ownerUserId = ownerUserId,
-            currentPairId = currentPairId,
-            createdAt = createdAt,
-            abandonedAt = abandonedAt
-        ),
-        stats = PetStats(
-            hunger = hunger,
-            energy = energy,
-            cleanliness = cleanliness,
-            happiness = happiness,
-            updatedAt = updatedAt
-        ),
-        lifeState = PetLifeState(
-            status = PetLifeStatus.valueOf(lifeStatus),
-            deathCause = deathCause?.let { DeathCause.valueOf(it) }
-        )
-    )
-}
-
-/**
- * Room → Firestore
- */
-fun PetEntity.toDto(): PetDto = PetDto(
-    profile = ProfileDto(
-        name = name, ownerUserId = ownerUserId, currentPairId = currentPairId,
-        createdAt = createdAt, abandonedAt = abandonedAt
+fun PetEntity.toDomain(): Pet = Pet(
+    id = id,
+    profile = PetProfile(
+        name = name,
+        ownerUserId = ownerUserId,
+        currentPairId = currentPairId,
+        createdAt = createdAt,
+        abandonedAt = abandonedAt
     ),
-    stats = StatsDto(
-        hunger = hunger, energy = energy, cleanliness = cleanliness,
-        happiness = happiness, updatedAt = updatedAt
+    stats = PetStats(
+        hunger = hunger,
+        energy = energy,
+        cleanliness = cleanliness,
+        happiness = happiness,
+        updatedAt = updatedAt
     ),
-    lifeState = LifeStateDto(
-        lifeStatus = lifeStatus,
+    lifeState = PetLifeState(
+        status = lifeStatus,
         deathCause = deathCause
     )
 )
 
 /**
- * Domain → Room
+ * Room → Firestore. enum → name.
+ */
+fun PetEntity.toDto(): PetDto = PetDto(
+    profile = ProfileDto(
+        name = name,
+        ownerUserId = ownerUserId,
+        currentPairId = currentPairId,
+        createdAt = createdAt,
+        abandonedAt = abandonedAt
+    ),
+    stats = StatsDto(
+        hunger = hunger,
+        energy = energy,
+        cleanliness = cleanliness,
+        happiness = happiness,
+        updatedAt = updatedAt
+    ),
+    lifeState = LifeStateDto(
+        lifeStatus = lifeStatus.name,
+        deathCause = deathCause?.name
+    )
+)
+
+/**
+ * Domain → Room.
  */
 fun Pet.toEntity(): PetEntity = PetEntity(
-    id = this.id,
-    name = this.profile.name,
-    ownerUserId = this.profile.ownerUserId,
-    currentPairId = this.profile.currentPairId,
-    createdAt = this.profile.createdAt,
-    lifeStatus = this.lifeState.status.name,
-    deathCause = this.lifeState.deathCause?.name,
-    abandonedAt = this.profile.abandonedAt,
-    hunger = this.stats.hunger,
-    energy = this.stats.energy,
-    cleanliness = this.stats.cleanliness,
-    happiness = this.stats.happiness,
-    updatedAt = this.stats.updatedAt,
-    syncStatus = "SYNCED"
+    id = id,
+    name = profile.name,
+    ownerUserId = profile.ownerUserId,
+    currentPairId = profile.currentPairId,
+    createdAt = profile.createdAt,
+    lifeStatus = lifeState.status,
+    deathCause = lifeState.deathCause,
+    abandonedAt = profile.abandonedAt,
+    hunger = stats.hunger,
+    energy = stats.energy,
+    cleanliness = stats.cleanliness,
+    happiness = stats.happiness,
+    updatedAt = stats.updatedAt,
+    syncStatus = SyncStatus.SYNCED
 )
+
+/**
+ * Безопасный парсинг: неизвестный статус из облака → фолбэк, а не краш.
+ */
+private fun String.toLifeStatus(): PetLifeStatus =
+    PetLifeStatus.entries.firstOrNull { it.name == this } ?: PetLifeStatus.NORMAL
+
+private fun String.toDeathCause(): DeathCause? =
+    DeathCause.entries.firstOrNull { it.name == this }

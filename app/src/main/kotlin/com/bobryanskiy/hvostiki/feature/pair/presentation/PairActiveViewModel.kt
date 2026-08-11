@@ -7,7 +7,6 @@ import androidx.lifecycle.viewModelScope
 import com.bobryanskiy.hvostiki.R
 import com.bobryanskiy.hvostiki.core.domain.model.PairStatus
 import com.bobryanskiy.hvostiki.feature.pair.domain.PairRepository
-import com.bobryanskiy.hvostiki.core.domain.repository.SessionRepository
 import com.bobryanskiy.hvostiki.feature.auth.domain.UserRepository
 import com.bobryanskiy.hvostiki.core.domain.result.DomainResult
 import com.bobryanskiy.hvostiki.feature.pair.domain.usecase.EndSessionUseCase
@@ -40,7 +39,6 @@ class PairActiveViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val pairRepository: PairRepository,
     private val userRepository: UserRepository,
-    private val sessionRepository: SessionRepository,
     private val endSessionUseCase: EndSessionUseCase,
     private val kickPartnerUseCase: KickPartnerUseCase,
     private val leaveSessionUseCase: LeaveSessionUseCase
@@ -112,8 +110,8 @@ class PairActiveViewModel @Inject constructor(
         viewModelScope.launch {
             when (val result = endSessionUseCase(pairId, callerId)) {
                 is DomainResult.Success -> {
-                    sessionRepository.clearActivePairId()
-                    sessionRepository.clearPairStatus()
+                    // Сессию пары не чистим: статус пары живёт в Room.
+                    // Локального пета удалит PetAccessController (NoAccess → cleanup).
                 }
                 is DomainResult.Failure -> {
                     _uiState.value = PairActiveUiState.Error(result.error.toUiErrorStringRes())
@@ -127,8 +125,8 @@ class PairActiveViewModel @Inject constructor(
         viewModelScope.launch {
             when (val result = leaveSessionUseCase(pairId, userId)) {
                 is DomainResult.Success -> {
-                    sessionRepository.clearActivePairId()
-                    sessionRepository.clearPairStatus()
+                    // Сессию пары не чистим: статус пары живёт в Room.
+                    // Локального пета удалит PetAccessController (NoAccess → cleanup).
                 }
                 is DomainResult.Failure -> {
                     _uiState.value = PairActiveUiState.Error(result.error.toUiErrorStringRes())

@@ -4,10 +4,20 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import com.bobryanskiy.hvostiki.core.domain.model.DeathCause
+import com.bobryanskiy.hvostiki.core.domain.model.PetLifeStatus
 import kotlinx.coroutines.flow.Flow
 
+/**
+ * DAO для таблицы pets.
+ *
+ * ВАЖНО: SQL-литералы 'PENDING' / 'SYNCED' / 'DEAD' / 'ESCAPED'
+ * должны совпадать с enum.name (см. Converters).
+ * Не менять литералы без синхронизации с enum.
+ */
 @Dao
 interface PetDao {
+
     @Query("SELECT * FROM pets WHERE id = :petId LIMIT 1")
     fun observePet(petId: String): Flow<PetEntity?>
 
@@ -46,8 +56,8 @@ interface PetDao {
     """)
     suspend fun updateLifeState(
         petId: String,
-        status: String,
-        deathCause: String?,
+        status: PetLifeStatus,
+        deathCause: DeathCause?,
         timestamp: Long
     )
 

@@ -7,10 +7,4 @@ data class PetNotification(
     val isUrgent: Boolean,
     val status: PetLifeStatus,
     val shouldShow: Boolean
-) {
-//    val shouldShow: Boolean
-//        get() {
-//            return status in listOf(PetLifeStatus.DEAD, PetLifeStatus.ESCAPED,
-//                PetLifeStatus.SICK, PetLifeStatus.COLLAPSED)
-//        }
-}
+)

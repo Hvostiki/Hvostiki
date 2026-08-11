@@ -36,6 +36,9 @@ class RenamePetViewModel @Inject constructor(
     private val _newName = MutableStateFlow("")
     val newName: StateFlow<String> = _newName.asStateFlow()
 
+    private val _isSaving = MutableStateFlow(false)
+    val isSaving: StateFlow<Boolean> = _isSaving.asStateFlow()
+
     init {
         loadCurrentName()
     }
@@ -83,10 +86,12 @@ class RenamePetViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
+            _isSaving.value = true
             when (petRepository.updatePetName(petId, name)) {
                 is DomainResult.Success -> _uiState.value = RenamePetUiState.Success
                 is DomainResult.Failure -> _uiState.value = RenamePetUiState.Error(R.string.error_unknown)
             }
+            _isSaving.value = false
         }
     }
 }

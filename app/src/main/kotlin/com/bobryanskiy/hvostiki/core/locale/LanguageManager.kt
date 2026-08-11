@@ -1,12 +1,16 @@
 package com.bobryanskiy.hvostiki.core.locale
 
+import android.content.Context
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class LanguageManager @Inject constructor() {
+class LanguageManager @Inject constructor(
+    @ApplicationContext private val context: Context
+) {
 
     companion object {
         const val LANG_EN = "en"

@@ -60,7 +60,7 @@ fun RenamePetScreen(
         if (newName.isNotEmpty()) ValidationUtils.getPetNameErrorResId(newName) else null
     }
 
-    var isSaving by remember { mutableStateOf(false) }
+    val isSaving by viewModel.isSaving.collectAsStateWithLifecycle()
 
     val nameError = nameErrorResId?.let { stringResource(it) }
     val charCountDesc = stringResource(R.string.character_count, newName.length, NameLimits.PET_NAME_MAX)
@@ -76,11 +76,7 @@ fun RenamePetScreen(
     LaunchedEffect(uiState) {
         when (uiState) {
             is RenamePetUiState.Success -> {
-                isSaving = false
                 onRenamed()
-            }
-            is RenamePetUiState.Error -> {
-                isSaving = false
             }
             else -> Unit
         }
@@ -160,7 +156,6 @@ fun RenamePetScreen(
 
                     Button(
                         onClick = {
-                            isSaving = true
                             viewModel.rename()
                         },
                         modifier = Modifier
@@ -231,7 +226,6 @@ fun RenamePetScreen(
 
                     Button(
                         onClick = {
-                            isSaving = true
                             viewModel.rename()
                         },
                         modifier = Modifier

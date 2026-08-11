@@ -10,7 +10,7 @@ import javax.inject.Inject
 class EvaluatePetCriticalStateUseCase @Inject constructor(
     private val balanceConfigRepository: BalanceConfigRepository
 ) {
-    operator fun invoke(stats: PetStats, currentTime: Long): PetLifeState {
+    operator fun invoke(stats: PetStats): PetLifeState {
         val config = balanceConfigRepository.get()
 
         val deathCause = when {

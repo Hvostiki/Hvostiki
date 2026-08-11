@@ -62,7 +62,5 @@ class PetAccessController @Inject constructor(
             }
         }
         sessionRepository.clearActivePetId()
-        sessionRepository.clearActivePairId()
-        sessionRepository.clearPairStatus()
     }
 }

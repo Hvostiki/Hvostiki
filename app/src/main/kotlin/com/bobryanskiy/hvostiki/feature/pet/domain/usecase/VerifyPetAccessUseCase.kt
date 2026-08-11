@@ -27,17 +27,14 @@ class VerifyPetAccessUseCase @Inject constructor(
 
         val pairId = pet.profile.currentPairId ?: return AccessResult.NoAccess
 
-        val pairResult = pairRepository.getPair(pairId)
-        if (pairResult is DomainResult.Success) {
-            val pair = pairResult.data
-            if (pair != null &&
-                pair.status == PairStatus.ACTIVE &&
-                (pair.userId1 == currentUserId || pair.userId2 == currentUserId)
-            ) {
-                return AccessResult.CoOwner
+        return when (val pairResult = pairRepository.getPair(pairId)) {
+            is DomainResult.Failure -> AccessResult.Unknown
+            is DomainResult.Success -> {
+                val pair = pairResult.data
+                if (pair != null && pair.status == PairStatus.ACTIVE &&
+                    (pair.userId1 == currentUserId || pair.userId2 == currentUserId)
+                ) AccessResult.CoOwner else AccessResult.NoAccess
             }
         }
-
-        return AccessResult.NoAccess
     }
 }
