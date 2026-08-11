@@ -12,6 +12,9 @@ data class GameBalanceConfig(
     val warningThreshold: Int = 30,
     val deathThreshold: Int = 0,
 
+    // Начальные статы нового пета
+    val initialStatValue: Int = 80,
+
     // Action boosts (бонусы от действий)
     val feedHungerBoost: Int = 30,
     val feedHappinessBoost: Int = 10,

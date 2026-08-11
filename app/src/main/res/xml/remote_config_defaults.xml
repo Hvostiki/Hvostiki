@@ -5,6 +5,8 @@
     <entry><key>seconds_per_cleanliness_point</key><value>60</value></entry>
     <entry><key>seconds_per_happiness_point</key><value>60</value></entry>
 
+    <entry><key>initial_stat_value</key><value>80</value></entry>
+
     <entry><key>critical_threshold</key><value>15</value></entry>
     <entry><key>warning_threshold</key><value>30</value></entry>
     <entry><key>death_threshold</key><value>0</value></entry>
