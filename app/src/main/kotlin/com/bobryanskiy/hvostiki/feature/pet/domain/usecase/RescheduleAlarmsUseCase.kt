@@ -2,6 +2,7 @@ package com.bobryanskiy.hvostiki.feature.pet.domain.usecase
 
 import com.bobryanskiy.hvostiki.core.alarm.PetAlarmManager
 import com.bobryanskiy.hvostiki.core.domain.repository.SettingsRepository
+import com.bobryanskiy.hvostiki.core.domain.util.Clock
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.bobryanskiy.hvostiki.feature.pet.domain.PetRepository
 import kotlinx.coroutines.flow.first
@@ -11,6 +12,8 @@ class RescheduleAlarmsUseCase @Inject constructor(
     private val petRepository: PetRepository,
     private val petAlarmManager: PetAlarmManager,
     private val settingsRepository: SettingsRepository,
+    private val calculateLiveStatsUseCase: CalculateLiveStatsUseCase,
+    private val clock: Clock,
     private val logger: AppLogger
 ) {
     companion object {
@@ -18,11 +21,10 @@ class RescheduleAlarmsUseCase @Inject constructor(
     }
 
     suspend operator fun invoke(): Boolean {
-        // Проверка настроек перед перепланированием
         val notificationsEnabled = settingsRepository.observeNotificationsEnabled().first()
         if (!notificationsEnabled) {
             logger.d(TAG, "🔕 Notifications disabled, skipping alarm reschedule")
-            return true  // успех, просто ничего не делаем
+            return true
         }
 
         val pets = petRepository.getAllActivePets().getOrNull() ?: run {
@@ -33,9 +35,10 @@ class RescheduleAlarmsUseCase @Inject constructor(
         logger.d(TAG, "Rescheduling alarms for ${pets.size} pets")
 
         pets.forEach { pet ->
+            val livePet = calculateLiveStatsUseCase(pet, clock.currentTimeMillis())
             petAlarmManager.scheduleSmartAlarm(
-                petId = pet.id,
-                pet = pet,
+                petId = livePet.id,
+                pet = livePet,
                 notificationsEnabled = true
             )
         }

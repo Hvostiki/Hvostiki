@@ -7,9 +7,9 @@ import com.bobryanskiy.hvostiki.core.domain.result.DomainResult
 import com.bobryanskiy.hvostiki.core.domain.result.PetResult
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.bobryanskiy.hvostiki.feature.auth.domain.AuthRepository
+import com.bobryanskiy.hvostiki.feature.auth.domain.UserRepository
 import com.bobryanskiy.hvostiki.feature.pet.domain.PetRepository
 import javax.inject.Inject
-import kotlin.math.abs
 
 sealed class LinkAccountResult {
     data object Success : LinkAccountResult()
@@ -29,6 +29,7 @@ class LinkAccountUseCase @Inject constructor(
     private val authRepository: AuthRepository,
     private val petRepository: PetRepository,
     private val sessionRepository: SessionRepository,
+    private val userRepository: UserRepository,
     private val logger: AppLogger
 ) {
 
@@ -41,18 +42,27 @@ class LinkAccountUseCase @Inject constructor(
         val currentUserId = authRepository.getCurrentUserId()
             ?: return DomainResult.Failure(PetError.NotAuthenticated)
 
-        val activePetId = sessionRepository.getActivePetId()
-        val localPet = activePetId?.let { petRepository.getPetById(it).getOrNull() }
-
+        // 1. СНИМОК облака ДО любых локальных изменений и пушей
         val remotePetsResult = petRepository.syncPetsForOwner(currentUserId)
         if (remotePetsResult is DomainResult.Failure) {
             logger.e(TAG, "Failed to sync remote pets: ${remotePetsResult.error}")
             return DomainResult.Failure(remotePetsResult.error)
         }
-        val remotePet = (remotePetsResult as DomainResult.Success).data.firstOrNull()
+        val remotePets = (remotePetsResult as DomainResult.Success).data
+        val remotePet = remotePets.firstOrNull()
+
+        // 2. Миграция owner — только для петов, которых НЕТ в облаке
+        migrateOwnerForLocalPetsNotInCloud(
+            currentUserId,
+            remotePets.map { it.id }.toSet()
+        )
+
+        // 3. Локальный активный пет
+        val activePetId = sessionRepository.getActivePetId()
+        val localPet = activePetId?.let { petRepository.getPetById(it).getOrNull() }
 
         return when {
-            // Сценарий А: Только локальный → пушим в облако
+            // А: только локальный → пушим
             localPet != null && remotePet == null -> {
                 logger.d(TAG, "Scenario A: local only → push to cloud")
                 val updatedPet = localPet.copy(
@@ -62,41 +72,76 @@ class LinkAccountUseCase @Inject constructor(
                 if (saveResult is DomainResult.Failure) {
                     return DomainResult.Failure(saveResult.error)
                 }
+                sessionRepository.saveActivePetId(updatedPet.id)
+                userRepository.updateUserSession(currentUserId, updatedPet.id, null)
                 DomainResult.Success(LinkAccountResult.Success)
             }
 
-            // Сценарий Б: Только remote → используем его
+            // Б: только remote → тянем
             localPet == null && remotePet != null -> {
                 logger.d(TAG, "Scenario B: remote only → pull from cloud")
                 sessionRepository.saveActivePetId(remotePet.id)
+                userRepository.updateUserSession(currentUserId, remotePet.id, null)
                 DomainResult.Success(LinkAccountResult.Success)
             }
 
-            // Сценарий В: КОНФЛИКТ — оба есть
+            // В: ОБА существовали ДО логина → настоящий конфликт
             localPet != null && remotePet != null -> {
-                val timeDiff = abs(localPet.stats.updatedAt - remotePet.stats.updatedAt)
-                if (timeDiff < AUTO_RESOLVE_THRESHOLD_MS) {
-                    // Разница < 1 мин — берём свежее автоматически
-                    logger.d(TAG, "Scenario C1: small time diff → auto-resolve")
-                    val winner = if (remotePet.stats.updatedAt > localPet.stats.updatedAt)
-                        remotePet else localPet
-                    val saveResult = petRepository.savePet(winner)
-                    if (saveResult is DomainResult.Failure) {
-                        return DomainResult.Failure(saveResult.error)
-                    }
+                if (localPet.id == remotePet.id) {
+                    logger.d(TAG, "Scenario C0: same pet id → adopt remote")
+                    sessionRepository.saveActivePetId(remotePet.id)
+                    userRepository.updateUserSession(currentUserId, remotePet.id, null)
                     DomainResult.Success(LinkAccountResult.Success)
                 } else {
-                    // Большая разница — пусть пользователь выбирает
-                    logger.d(TAG, "Scenario C2: large time diff → user choice")
+                    logger.d(TAG, "Scenario C: different pets → user choice")
                     DomainResult.Success(LinkAccountResult.Conflict(localPet, remotePet))
                 }
             }
 
-            // Сценарий Г: Ни там ни там
+            // Г: нигде ничего
             else -> {
                 logger.d(TAG, "Scenario D: no pets anywhere")
                 DomainResult.Success(LinkAccountResult.Success)
             }
+        }
+    }
+
+    private suspend fun migrateOwnerForLocalPetsNotInCloud(
+        currentUserId: String,
+        remoteIds: Set<String>
+    ) {
+        val allLocalPets = petRepository.getAllActivePets().getOrNull() ?: emptyList()
+        val needing = allLocalPets.filter {
+            it.profile.ownerUserId == null && it.id !in remoteIds
+        }
+        if (needing.isEmpty()) {
+            logger.d(TAG, "No pets need owner migration")
+            return
+        }
+        logger.d(TAG, "Migrating owner for ${needing.size} pets")
+        needing.forEach { pet ->
+            petRepository.savePet(
+                pet.copy(profile = pet.profile.copy(ownerUserId = currentUserId))
+            )
+        }
+    }
+
+    private suspend fun migrateOwnerForAllLocalPets(currentUserId: String) {
+        val allLocalPets = petRepository.getAllActivePets().getOrNull() ?: emptyList()
+        val petsNeedingMigration = allLocalPets.filter { it.profile.ownerUserId == null }
+
+        if (petsNeedingMigration.isEmpty()) {
+            logger.d(TAG, "No pets need owner migration")
+            return
+        }
+
+        logger.d(TAG, "Migrating owner for ${petsNeedingMigration.size} pets")
+
+        petsNeedingMigration.forEach { pet ->
+            val updatedPet = pet.copy(
+                profile = pet.profile.copy(ownerUserId = currentUserId)
+            )
+            petRepository.savePet(updatedPet)
         }
     }
 }

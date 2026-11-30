@@ -1,15 +1,15 @@
 package com.bobryanskiy.hvostiki.data.repository
 
+import com.bobryanskiy.hvostiki.BuildConfig
+import com.bobryanskiy.hvostiki.R
 import com.bobryanskiy.hvostiki.core.domain.model.GameBalanceConfig
 import com.bobryanskiy.hvostiki.core.domain.repository.BalanceConfigRepository
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.google.firebase.remoteconfig.FirebaseRemoteConfig
 import com.google.firebase.remoteconfig.FirebaseRemoteConfigSettings
-import com.bobryanskiy.hvostiki.R
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.tasks.await
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -30,7 +30,7 @@ class BalanceConfigRepositoryImpl @Inject constructor(
         // 1. Настройки: кеш на 1 час (в DEBUG можно чаще)
         val configSettings = FirebaseRemoteConfigSettings.Builder()
             .setMinimumFetchIntervalInSeconds(
-                if (com.bobryanskiy.hvostiki.BuildConfig.DEBUG) 0L
+                if (BuildConfig.DEBUG) 0L
                 else CACHE_EXPIRATION_SECONDS
             )
             .build()
@@ -38,6 +38,9 @@ class BalanceConfigRepositoryImpl @Inject constructor(
 
         // 2. Дефолтные значения (на случай отсутствия сети)
         remoteConfig.setDefaultsAsync(R.xml.remote_config_defaults)
+            .addOnCompleteListener {
+                _config.value = buildConfigFromRemote()
+            }
 
         // 3. Подтягиваем актуальные значения
         fetchAndActivate()

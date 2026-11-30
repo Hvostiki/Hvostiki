@@ -122,7 +122,7 @@ fun PairWaitingScreen(
                         currentTime = currentTime,
                         onCopyCode = {
                             val clip = ClipData.newPlainText("InviteCode", state.inviteCode)
-                            clipboard.nativeClipboard.setPrimaryClip(clip)
+                            clipboard.nativeClipboard.primaryClip = clip
                         },
                         onRegenerateCode = viewModel::regenerateInviteCode,
                         onAccept = viewModel::acceptRequest,
@@ -255,7 +255,7 @@ private fun PairWaitingContent(
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "${validForText} ${formatTime(timeLeft)}",
+                        "$validForText ${formatTime(timeLeft)}",
                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                     )

@@ -1,5 +1,6 @@
 package com.bobryanskiy.hvostiki.feature.pet.data
 
+import com.bobryanskiy.hvostiki.core.alarm.PetAlarmManager
 import com.bobryanskiy.hvostiki.core.domain.error.PetError
 import com.bobryanskiy.hvostiki.core.domain.model.Pet
 import com.bobryanskiy.hvostiki.core.domain.model.PetLifeState
@@ -10,11 +11,11 @@ import com.bobryanskiy.hvostiki.core.domain.result.SyncResult
 import com.bobryanskiy.hvostiki.core.domain.util.Clock
 import com.bobryanskiy.hvostiki.core.domain.util.NameLimits
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
+import com.bobryanskiy.hvostiki.core.notification.NotificationHelper
 import com.bobryanskiy.hvostiki.di.IoDispatcher
 import com.bobryanskiy.hvostiki.feature.auth.domain.AuthRepository
 import com.bobryanskiy.hvostiki.feature.pet.domain.PetRepository
-import com.bobryanskiy.hvostiki.feature.pet.data.local.LocalPetDataSource
-import com.bobryanskiy.hvostiki.feature.pet.data.local.PetEntity
+import com.bobryanskiy.hvostiki.feature.pet.data.local.PetLocalDataSource
 import com.bobryanskiy.hvostiki.feature.pet.data.mapper.toDomain
 import com.bobryanskiy.hvostiki.feature.pet.data.mapper.toDto
 import com.bobryanskiy.hvostiki.feature.pet.data.mapper.toEntity
@@ -32,17 +33,21 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.time.Duration.Companion.milliseconds
 
 @Singleton
 class PetRepositoryImpl @Inject constructor(
-    private val local: LocalPetDataSource,
+    private val local: PetLocalDataSource,
     private val remote: PetRemoteDataSource,
     private val authRepository: AuthRepository,
     private val petSyncManager: PetSyncManager,
     private val clock: Clock,
     private val logger: AppLogger,
+    private val notificationHelper: NotificationHelper,
+    private val petAlarmManager: PetAlarmManager,
     @param:IoDispatcher private val io: CoroutineDispatcher
 ) : PetRepository {
 
@@ -71,7 +76,12 @@ class PetRepositoryImpl @Inject constructor(
                             return@collect
                         }
 
-                        petSyncManager.resolveConflict(petId, dto)
+                        val remoteEntity = dto.toEntity(petId).copy(syncStatus = SyncStatus.SYNCED)
+                        val localEntity = local.getPet(petId)
+
+                        if (localEntity == null || remoteEntity.updatedAt > localEntity.updatedAt) {
+                            local.savePet(remoteEntity)
+                        }
                     }
                 } catch (e: CancellationException) {
                     throw e
@@ -94,10 +104,10 @@ class PetRepositoryImpl @Inject constructor(
 
     override suspend fun createPet(pet: Pet): PetResult<String> = execute {
         val entity = pet.toEntity().copy(syncStatus = SyncStatus.PENDING)
-        val dto = entity.toDto()
-
         local.savePet(entity)
-        scheduleSync(pet.id, dto)
+        if (authRepository.isLoggedIn()) {
+            scheduleSync(pet.id, entity.toDto())
+        }
         pet.id
     }
 
@@ -107,7 +117,9 @@ class PetRepositoryImpl @Inject constructor(
             updatedAt = clock.currentTimeMillis()
         )
         local.savePet(entity)
-        scheduleSync(pet.id, entity.toDto())
+        if (authRepository.isLoggedIn()) {
+            scheduleSync(pet.id, entity.toDto())
+        }
     }
 
     override suspend fun updateStats(
@@ -119,22 +131,25 @@ class PetRepositoryImpl @Inject constructor(
     ): PetResult<Unit> = execute {
         val now = clock.currentTimeMillis()
         local.updateStats(petId, hunger, energy, cleanliness, happiness, now)
-        local.markPending(petId)
-        scheduleStatsSync(petId, hunger, energy, cleanliness, happiness, now)
+        if (authRepository.isLoggedIn()) {
+            scheduleStatsSync(petId, hunger, energy, cleanliness, happiness, now)
+        }
     }
 
     override suspend fun updateCriticalState(petId: String, state: PetLifeState): PetResult<Unit> = execute {
         val now = clock.currentTimeMillis()
         local.updateLifeState(petId, state.status, state.deathCause, now)
-        local.markPending(petId)
-        scheduleLifeStateSync(petId, state.status.name, state.deathCause?.name, now)
+        if (authRepository.isLoggedIn()) {
+            scheduleLifeStateSync(petId, state.status.name, state.deathCause?.name, now)
+        }
     }
 
     override suspend fun updatePairId(petId: String, pairId: String?): PetResult<Unit> = execute {
         val now = clock.currentTimeMillis()
         local.updatePairId(petId, pairId, now)
-        local.markPending(petId)
-        schedulePairIdSync(petId, pairId, now)
+        if (authRepository.isLoggedIn()) {
+            schedulePairIdSync(petId, pairId, now)
+        }
     }
 
     override suspend fun updatePetName(petId: String, name: String): PetResult<Unit> = execute {
@@ -142,18 +157,33 @@ class PetRepositoryImpl @Inject constructor(
         if (trimmed.length !in NameLimits.PET_NAME_MIN..NameLimits.PET_NAME_MAX) {
             throw IllegalArgumentException("Invalid pet name length")
         }
-
         val now = clock.currentTimeMillis()
         local.updateName(petId, trimmed, now)
-        local.markPending(petId)
-        scheduleNameSync(petId, trimmed, now)
+        if (authRepository.isLoggedIn()) {
+            scheduleNameSync(petId, trimmed, now)
+        }
     }
 
     override suspend fun deletePet(petId: String): PetResult<Unit> = withContext(io) {
         try {
-            runCatching { remote.deletePet(petId) }
-                .onFailure { e -> logger.w(TAG, "Remote delete failed (ignored)", e) }
             local.deletePet(petId)
+            notificationHelper.cancelPetNotification(petId)
+            if (authRepository.isLoggedIn()) {
+                val ok = withTimeoutOrNull(5_000L.milliseconds) {
+                    try {
+                        remote.deletePet(petId)
+                        true
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        logger.w(TAG, "Remote delete failed (ignored)", e)
+                        false
+                    }
+                }
+                if (ok == null) {
+                    logger.w(TAG, "Remote delete timed out (offline?), cloud cleanup later")
+                }
+            }
             DomainResult.Success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -163,6 +193,15 @@ class PetRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun deletePetLocal(petId: String): PetResult<Unit> = execute {
+        petAlarmManager.cancelCheck(petId)
+        notificationHelper.cancelPetNotification(petId)
+        local.deletePet(petId)
+    }
+
+    override suspend fun clearLocalPets(): PetResult<Unit> = execute {
+        local.deleteAll()
+    }
 
     override suspend fun getAllPetsByOwner(ownerId: String): PetResult<List<Pet>> = execute {
         local.getPetsByOwner(ownerId).map { it.toDomain() }
@@ -183,7 +222,14 @@ class PetRepositoryImpl @Inject constructor(
         val localEntity = local.getPet(petId)
             ?: throw IllegalStateException("Pet $petId not found in local DB")
 
-        val remoteDto = runCatching { remote.getPet(petId) }.getOrNull()
+        val remoteDto = try {
+            remote.getPet(petId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.w(TAG, "Remote get failed for $petId, pushing local", e)
+            null
+        }
         val syncedEntity = petSyncManager.resolveConflict(petId, remoteDto, localEntity)
 
         local.savePet(syncedEntity)

@@ -1,9 +1,9 @@
 package com.bobryanskiy.hvostiki.feature.auth.presentation
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Visibility
@@ -23,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -32,6 +36,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,21 +60,18 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import com.bobryanskiy.hvostiki.R
 import com.bobryanskiy.hvostiki.core.domain.model.Pet
-import com.bobryanskiy.hvostiki.presentation.navigation.AppRoute
 import com.bobryanskiy.hvostiki.core.util.ValidationUtils
+import com.bobryanskiy.hvostiki.presentation.navigation.AppRoute
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AuthScreen(
     navController: NavHostController,
@@ -78,7 +80,7 @@ fun AuthScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var email by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
+    val passwordState = rememberTextFieldState()
     var passwordVisible by remember { mutableStateOf(false) }
     var isSignUpMode by remember { mutableStateOf(false) }
 
@@ -89,8 +91,11 @@ fun AuthScreen(
     val emailErrorResId = remember(email) {
         if (email.isNotEmpty()) ValidationUtils.getEmailErrorResId(email) else null
     }
-    val passwordErrorResId = remember(password) {
-        if (password.isNotEmpty()) ValidationUtils.getPasswordErrorResId(password) else null
+    val passwordErrorResId by remember {
+        derivedStateOf {
+            val text = passwordState.text.toString()
+            if (text.isNotEmpty()) ValidationUtils.getPasswordErrorResId(text) else null
+        }
     }
 
     LaunchedEffect(uiState) {
@@ -101,9 +106,20 @@ fun AuthScreen(
                 snackbarHostState.showSnackbar(message)
             }
             is AuthUiState.Success -> {
-                navController.navigate(AppRoute.Boot) {
-                    popUpTo<AppRoute.Auth> { inclusive = true }
-                    launchSingleTop = true
+                when {
+                    state.activePetId != null ->
+                        navController.navigate(AppRoute.Pet(state.activePetId)) {
+                            popUpTo(0) { inclusive = true }
+                        }
+                    state.pendingPairId != null ->
+                        navController.navigate(AppRoute.JoinPair(state.pendingPairId)) {
+                            popUpTo(0) { inclusive = true }
+                        }
+                    else ->
+                        navController.navigate(AppRoute.Main) {
+                            popUpTo(0) { inclusive = true }
+                            launchSingleTop = true
+                        }
                 }
             }
             else -> {}
@@ -139,20 +155,19 @@ fun AuthScreen(
                     .padding(padding)
                     .padding(24.dp),
                 email = email,
-                password = password,
+                passwordState = passwordState,
                 passwordVisible = passwordVisible,
                 isSignUpMode = isSignUpMode,
                 isLoading = uiState is AuthUiState.Loading,
                 emailErrorResId = emailErrorResId,
                 passwordErrorResId = passwordErrorResId,
                 onEmailChange = { email = it },
-                onPasswordChange = { password = it },
                 onTogglePasswordVisibility = { passwordVisible = !passwordVisible },
                 onToggleMode = { isSignUpMode = !isSignUpMode },
                 onSubmit = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    if (isSignUpMode) viewModel.register(email, password)
-                    else viewModel.login(email, password)
+                    if (isSignUpMode) viewModel.register(email, passwordState.text.toString())
+                    else viewModel.login(email, passwordState.text.toString())
                 }
             )
         }
@@ -165,6 +180,16 @@ fun AuthScreen(
                 onChooseRemote = { viewModel.resolveConflict(chooseLocal = false) }
             )
         }
+        if (uiState is AuthUiState.Loading) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator()
+            }
+        }
     }
 }
 
@@ -172,14 +197,13 @@ fun AuthScreen(
 private fun AuthContent(
     modifier: Modifier = Modifier,
     email: String,
-    password: String,
+    passwordState: TextFieldState,
     passwordVisible: Boolean,
     isSignUpMode: Boolean,
     isLoading: Boolean,
     emailErrorResId: Int?,
     passwordErrorResId: Int?,
     onEmailChange: (String) -> Unit,
-    onPasswordChange: (String) -> Unit,
     onToggleMode: () -> Unit,
     onTogglePasswordVisibility: () -> Unit,
     onSubmit: () -> Unit
@@ -187,7 +211,7 @@ private fun AuthContent(
     val isFormValid = emailErrorResId == null
             && passwordErrorResId == null
             && email.isNotBlank()
-            && password.isNotBlank()
+            && passwordState.text.isNotBlank()
 
     val emailError = emailErrorResId?.let { stringResource(it) }
     val passwordError = passwordErrorResId?.let { stringResource(it) }
@@ -209,7 +233,6 @@ private fun AuthContent(
     }
 
     val focusManager = LocalFocusManager.current
-    val emailFocusRequester = remember { FocusRequester() }
     val passwordFocusRequester = remember { FocusRequester() }
 
     Column(
@@ -257,36 +280,33 @@ private fun AuthContent(
 
         Spacer(Modifier.height(16.dp))
 
-        OutlinedTextField(
-            value = password,
-            onValueChange = onPasswordChange,
+        OutlinedSecureTextField(
+            state = passwordState,
             label = { Text(passwordLabel) },
-            visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Password,
-                imeAction = ImeAction.Done
-            ),
-            keyboardActions = KeyboardActions(
-                onDone = {
-                    focusManager.clearFocus()
-                    if (!isLoading && isFormValid) {
-                        onSubmit()
-                    }
-                }
-            ),
+            textObfuscationMode = if (passwordVisible) TextObfuscationMode.Visible
+            else TextObfuscationMode.Hidden,
             modifier = Modifier
                 .fillMaxWidth()
                 .semantics {
                     passwordError?.let { error(it) }
                 },
             enabled = !isLoading,
-            singleLine = true,
             isError = passwordErrorResId != null,
             trailingIcon = {
                 val image = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff
                 val description = if (passwordVisible) hidePasswordDesc else showPasswordDesc
                 IconButton(onClick = onTogglePasswordVisibility) {
                     Icon(imageVector = image, contentDescription = description)
+                }
+            },
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Password,
+                imeAction = ImeAction.Done
+            ),
+            onKeyboardAction = {
+                focusManager.clearFocus()
+                if (!isLoading && isFormValid) {
+                    onSubmit()
                 }
             },
             supportingText = if (passwordErrorResId != null) {
@@ -313,14 +333,7 @@ private fun AuthContent(
             enabled = !isLoading && isFormValid
         ) {
             if (isLoading) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.height(20.dp),
-                        color = MaterialTheme.colorScheme.onPrimary
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(loadingText)
-                }
+                Text(loadingText)
             } else {
                 Text(submitText)
             }

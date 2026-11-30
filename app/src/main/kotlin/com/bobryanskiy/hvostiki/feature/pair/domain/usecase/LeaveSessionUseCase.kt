@@ -1,14 +1,13 @@
 package com.bobryanskiy.hvostiki.feature.pair.domain.usecase
 
 import com.bobryanskiy.hvostiki.core.domain.error.PairError
-import com.bobryanskiy.hvostiki.core.domain.model.PairStatus
-import com.bobryanskiy.hvostiki.core.domain.repository.SessionRepository
 import com.bobryanskiy.hvostiki.core.domain.result.DomainResult
 import com.bobryanskiy.hvostiki.core.domain.result.PairResult
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.bobryanskiy.hvostiki.feature.auth.domain.UserRepository
 import com.bobryanskiy.hvostiki.feature.pair.domain.PairRepository
 import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Покидает пару (только Guest может вызвать).
@@ -23,10 +22,9 @@ import javax.inject.Inject
  */
 class LeaveSessionUseCase @Inject constructor(
     pairRepository: PairRepository,
-    sessionRepository: SessionRepository,
     logger: AppLogger,
     private val userRepository: UserRepository
-) : BaseSessionUseCase(pairRepository, sessionRepository, logger) {
+) : BaseSessionUseCase(pairRepository, logger) {
 
     suspend operator fun invoke(pairId: String, userId: String): PairResult<Unit> {
         val pairResult = validateAndGetPair(pairId, userId)
@@ -51,11 +49,9 @@ class LeaveSessionUseCase @Inject constructor(
             return leaveResult
         }
 
-        runCatching {
-            userRepository.updateUserSession(userId, petId = null, pairId = null)
-        }.onFailure { e ->
-            logger.w(tag, "Failed to update user session: ${e.message}")
-        }
+        try { userRepository.updateUserSession(userId, petId = null, pairId = null) }
+        catch (e: CancellationException) { throw e }
+        catch (e: Exception) { logger.w(tag, "Failed to update user session", e) }
 
         logger.d(tag, "✅ User $userId left pair $pairId")
         return DomainResult.Success(Unit)

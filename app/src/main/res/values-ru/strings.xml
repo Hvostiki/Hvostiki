@@ -47,6 +47,10 @@
     <string name="no_account">Нет аккаунта?</string>
     <string name="sign_in">Войти</string>
     <string name="sign_up">Создать</string>
+    <string name="btn_delete_account">Удалить аккаунт</string>
+    <string name="confirm_delete_account_title">Удалить аккаунт?</string>
+    <string name="confirm_delete_account_message">Питомец, пары и все данные будут удалены безвозвратно.</string>
+    <string name="btn_confirm_delete_account">Удалить</string>
 
     <!-- Auth Errors -->
     <string name="error_auth_failed">Ошибка авторизации</string>
@@ -55,6 +59,8 @@
     <string name="error_short_password">Минимум 6 символов</string>
     <string name="error_email_exists">Этот email уже занят</string>
     <string name="error_weak_password">Слишком простой пароль</string>
+    <string name="delete_account_error_title">Не удалось удалить</string>
+    <string name="delete_account_error_message">Перелогиньтесь и повторите попытку.</string>
 
     <!-- Profile Screen -->
     <string name="profile_owner_label">Email владельца</string>
@@ -316,12 +322,13 @@
     <string name="error_invalid_email_format">Некорректный формат email</string>
 
     <!-- Каналы уведомлений -->
-    <string name="notif_channel_urgent">Срочные оповещения</string>
-    <string name="notif_channel_urgent_desc">Критические уведомления со звуком и вибрацией</string>
-    <string name="notif_channel_normal">Оповещения (без звука)</string>
-    <string name="notif_channel_normal_desc">Критические уведомления без звука</string>
-    <string name="notif_channel_silent">Обычные обновления</string>
-    <string name="notif_channel_silent_desc">Некритические уведомления</string>
+    <string name="notif_channel_urgent">Срочные уведомления о питомце</string>
+    <string name="notif_channel_urgent_desc">Критичные состояния и смерть питомца, со звуком</string>
+    <string name="notif_channel_regular">Обычные обновления питомца</string>
+    <string name="notif_channel_regular_desc">Предупреждения о состоянии, со звуком</string>
+
+    <string name="notifications_disabled">Уведомления отключены</string>
+    <string name="notifications_enable_btn">Включить уведомления</string>
 
     <string name="show_password">Показать пароль</string>
     <string name="hide_password">Скрыть пароль</string>

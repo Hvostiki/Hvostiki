@@ -1,5 +1,5 @@
 # Общие правила
--keepattributes *Annotation*
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
 -keepattributes SourceFile,LineNumberTable
 -keep public class * extends android.app.Application
 -keep public class * extends android.app.Activity
@@ -24,6 +24,9 @@
 
 # Firebase
 -keep class com.google.firebase.** { *; }
+-dontwarn com.google.firebase.**
 
--keep class com.bobryanskiy.hvostiki.data.remote.dto.** { *; }
--keep class com.bobryanskiy.hvostiki.domain.model.** { *; }
+# Firestore DTO: рефлексия по @PropertyName, реальные пакеты feature.*.data.remote
+-keep class com.bobryanskiy.hvostiki.**.data.remote.** { *; }
+# Доменные модели
+-keep class com.bobryanskiy.hvostiki.core.domain.model.** { *; }

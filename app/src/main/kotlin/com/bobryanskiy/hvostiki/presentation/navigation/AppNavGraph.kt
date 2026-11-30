@@ -11,9 +11,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import androidx.navigation.toRoute
-import com.bobryanskiy.hvostiki.core.domain.util.Loadable
 import com.bobryanskiy.hvostiki.core.viewmodel.SessionViewModel
+import com.bobryanskiy.hvostiki.core.viewmodel.StartState
 import com.bobryanskiy.hvostiki.feature.auth.presentation.AuthScreen
 import com.bobryanskiy.hvostiki.feature.pair.presentation.CreatePairScreen
 import com.bobryanskiy.hvostiki.feature.pair.presentation.JoinPairScreen
@@ -32,20 +31,17 @@ fun AppNavGraph(
     modifier: Modifier = Modifier,
     sessionViewModel: SessionViewModel
 ) {
-    val activePetIdState by sessionViewModel.activePetId.collectAsStateWithLifecycle()
+    val startState by sessionViewModel.startState.collectAsStateWithLifecycle()
 
-    when (val state = activePetIdState) {
-        is Loadable.Loading -> StartupSplash()
-        is Loadable.Loaded -> {
-            val startDestination: AppRoute = if (state.value != null) {
-                AppRoute.Pet(petId = state.value)
-            } else {
-                AppRoute.Main
+    when (val state = startState) {
+        StartState.Loading -> StartupSplash()
+        is StartState.Ready -> {
+            val startDestination: AppRoute = when {
+                state.activePetId != null -> AppRoute.Pet(state.activePetId)
+                state.pendingPairId != null -> AppRoute.JoinPair(state.pendingPairId)
+                else -> AppRoute.Main
             }
-            AppNavHost(
-                startDestination = startDestination,
-                modifier = modifier
-            )
+            AppNavHost(startDestination = startDestination, modifier = modifier)
         }
     }
 }
@@ -76,7 +72,7 @@ private fun AppNavHost(
                 onNavigateToProfile = { navController.navigate(AppRoute.Profile) },
                 onNavigateToSettings = { navController.navigate(AppRoute.Settings) },
                 onNavigateToGame = { navController.navigate(AppRoute.CreatePet) },
-                onNavigateToPairConnect = { navController.navigate(AppRoute.JoinPair) }
+                onNavigateToPairConnect = { navController.navigate(AppRoute.JoinPair()) }
             )
         }
 
@@ -91,28 +87,16 @@ private fun AppNavHost(
             )
         }
 
-        composable<AppRoute.Pet> { backStackEntry ->
-            val route = backStackEntry.toRoute<AppRoute.Pet>()
+        composable<AppRoute.Pet> {
             PetScreen(
-                petId = route.petId,
-                onNavigateToCreatePair = { petId ->
-                    navController.navigate(AppRoute.CreatePair(petId))
-                },
-                onNavigateToPairWaiting = { pairId ->
-                    navController.navigate(AppRoute.PairWaiting(pairId))
-                },
-                onNavigateToPairActive = { pairId ->
-                    navController.navigate(AppRoute.PairActive(pairId))
-                },
+                onNavigateToCreatePair = { petId -> navController.navigate(AppRoute.CreatePair(petId)) },
+                onNavigateToPairWaiting = { pairId -> navController.navigate(AppRoute.PairWaiting(pairId)) },
+                onNavigateToPairActive = { pairId -> navController.navigate(AppRoute.PairActive(pairId)) },
                 onNavigateToProfile = { navController.navigate(AppRoute.Profile) },
                 onNavigateToMain = {
-                    navController.navigate(AppRoute.Main) {
-                        popUpTo(0) { inclusive = true }
-                    }
+                    navController.navigate(AppRoute.Main) { popUpTo(0) { inclusive = true } }
                 },
-                onRenamePet = { petId ->
-                    navController.navigate(AppRoute.RenamePet(petId))
-                }
+                onRenamePet = { petId -> navController.navigate(AppRoute.RenamePet(petId)) }
             )
         }
 
@@ -141,8 +125,7 @@ private fun AppNavHost(
             SettingsScreen(onNavigateBack = { navController.popBackStack() })
         }
 
-        composable<AppRoute.CreatePair> { backStackEntry ->
-            backStackEntry.toRoute<AppRoute.CreatePair>()
+        composable<AppRoute.CreatePair> {
             CreatePairScreen(
                 onNavigateBack = { navController.popBackStack() },
                 onPairCreated = { pairId ->
@@ -159,8 +142,7 @@ private fun AppNavHost(
             )
         }
 
-        composable<AppRoute.PairWaiting> { backStackEntry ->
-            backStackEntry.toRoute<AppRoute.PairWaiting>()
+        composable<AppRoute.PairWaiting> {
             PairWaitingScreen(
                 onNavigateBack = { navController.popBackStack() },
                 onPairActivated = {
@@ -169,8 +151,7 @@ private fun AppNavHost(
             )
         }
 
-        composable<AppRoute.PairActive> { backStackEntry ->
-            backStackEntry.toRoute<AppRoute.PairActive>()
+        composable<AppRoute.PairActive> {
             PairActiveScreen(
                 onNavigateBack = { navController.popBackStack() },
                 onSessionEnded = {
@@ -188,8 +169,7 @@ private fun AppNavHost(
             )
         }
 
-        composable<AppRoute.RenamePet> { backStackEntry ->
-            backStackEntry.toRoute<AppRoute.RenamePet>()
+        composable<AppRoute.RenamePet> {
             RenamePetScreen(
                 onNavigateBack = { navController.popBackStack() },
                 onRenamed = { navController.popBackStack() }

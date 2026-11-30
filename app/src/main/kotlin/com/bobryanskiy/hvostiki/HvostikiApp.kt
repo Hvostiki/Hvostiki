@@ -3,6 +3,7 @@ package com.bobryanskiy.hvostiki
 import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
+import com.bobryanskiy.hvostiki.data.sync.UserSessionCloudSync
 import com.bobryanskiy.hvostiki.feature.pet.work.SyncScheduler
 import dagger.hilt.android.HiltAndroidApp
 import timber.log.Timber
@@ -16,6 +17,9 @@ class HvostikiApp : Application(), Configuration.Provider {
 
     @Inject
     lateinit var workerFactory: HiltWorkerFactory
+
+    @Inject
+    lateinit var userSessionCloudSync: UserSessionCloudSync
 
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
@@ -37,5 +41,7 @@ class HvostikiApp : Application(), Configuration.Provider {
         // 3. Планируем периодическую синхронизацию
         syncScheduler.schedulePeriodicSync()
         syncScheduler.scheduleImmediateSync()
+
+        userSessionCloudSync.start()
     }
 }

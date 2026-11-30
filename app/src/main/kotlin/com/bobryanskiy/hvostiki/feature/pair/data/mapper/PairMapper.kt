@@ -1,62 +1,15 @@
 package com.bobryanskiy.hvostiki.feature.pair.data.mapper
 
-import com.bobryanskiy.hvostiki.feature.pair.data.local.PairEntity
-import com.bobryanskiy.hvostiki.feature.pair.data.remote.InviteKeyDto
-import com.bobryanskiy.hvostiki.feature.pair.data.remote.PairDto
-import com.bobryanskiy.hvostiki.feature.pair.data.remote.PendingRequestDto
 import com.bobryanskiy.hvostiki.core.domain.model.InviteKey
 import com.bobryanskiy.hvostiki.core.domain.model.PairStatus
 import com.bobryanskiy.hvostiki.core.domain.model.PendingRequest
 import com.bobryanskiy.hvostiki.core.domain.model.PetPair
-import com.google.firebase.Timestamp
-import java.util.Date
-
-// DTO → Entity
-fun PairDto.toEntity(pairId: String): PairEntity {
-    return PairEntity(
-        id = pairId,
-        name = name,
-        userId1 = userId1,
-        userId2 = userId2,
-        currentPetId = currentPetId,
-        status = status,
-        inviteCode = inviteKey?.code,
-        inviteExpiresAt = inviteKey?.expiresAt,
-        requestGuestId = pendingRequest?.guestId,
-        requestRequestedAt = pendingRequest?.requestedAt?.toDate()?.time,
-        createdAt = createdAt,
-        updatedAt = updatedAt,
-        endedAt = endedAt?.toDate()?.time
-    )
-}
-
-// Entity → DTO
-fun PairEntity.toDto(): PairDto {
-    return PairDto(
-        name = name,
-        userId1 = userId1,
-        userId2 = userId2,
-        currentPetId = currentPetId,
-        status = status,
-        inviteKey = if (inviteCode != null && inviteExpiresAt != null) {
-            InviteKeyDto(code = inviteCode, expiresAt = inviteExpiresAt)
-        } else null,
-        pendingRequest = if (requestGuestId != null) {
-            PendingRequestDto(
-                guestId = requestGuestId,
-                requestedAt = requestRequestedAt?.let { Timestamp(Date(it)) }
-            )
-        } else null,
-        createdAt = createdAt,
-        updatedAt = updatedAt,
-        endedAt = endedAt?.let { Timestamp(Date(it)) }
-    )
-}
+import com.bobryanskiy.hvostiki.feature.pair.data.remote.PairDto
 
 fun PairDto.toDomain(pairId: String): PetPair {
     val statusEnum = try {
         PairStatus.valueOf(status)
-    } catch (e: IllegalArgumentException) {
+    } catch (_: IllegalArgumentException) {
         PairStatus.PENDING
     }
 
@@ -80,38 +33,5 @@ fun PairDto.toDomain(pairId: String): PetPair {
         createdAt = createdAt,
         updatedAt = updatedAt,
         endedAt = endedAt?.toDate()?.time
-    )
-}
-
-fun PairEntity.toDomain(): PetPair {
-    val statusEnum = try {
-        PairStatus.valueOf(status)
-    } catch (e: IllegalArgumentException) {
-        PairStatus.PENDING
-    }
-
-    val invite = if (inviteCode != null && inviteExpiresAt != null) {
-        InviteKey(code = inviteCode, expiresAt = inviteExpiresAt)
-    } else null
-
-    val request = if (requestGuestId != null) {
-        PendingRequest(
-            guestId = requestGuestId,
-            requestedAt = requestRequestedAt ?: 0L
-        )
-    } else null
-
-    return PetPair(
-        name = name,
-        id = id,
-        userId1 = userId1,
-        userId2 = userId2,
-        currentPetId = currentPetId,
-        status = statusEnum,
-        inviteKey = invite,
-        pendingRequest = request,
-        createdAt = createdAt,
-        updatedAt = updatedAt,
-        endedAt = endedAt
     )
 }

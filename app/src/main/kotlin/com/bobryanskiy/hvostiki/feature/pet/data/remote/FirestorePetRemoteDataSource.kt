@@ -1,6 +1,5 @@
 package com.bobryanskiy.hvostiki.feature.pet.data.remote
 
-import com.bobryanskiy.hvostiki.core.domain.util.Clock
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.bobryanskiy.hvostiki.data.remote.PetKeys
 import com.google.firebase.firestore.FirebaseFirestore

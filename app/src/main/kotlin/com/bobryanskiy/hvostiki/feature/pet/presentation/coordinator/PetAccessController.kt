@@ -47,20 +47,8 @@ class PetAccessController @Inject constructor(
     }
 
     private suspend fun cleanup(petId: String) {
-        runCatching { petRepository.deletePet(petId) }
-        val currentUserId = userRepository.getCurrentUserId()
-        if (currentUserId != null) {
-            runCatching {
-                userRepository.updateUserSession(
-                    uid = currentUserId,
-                    petId = null,
-                    pairId = null
-                )
-                logger.d(TAG, "✅ User session cleaned in Firestore: uid=$currentUserId")
-            }.onFailure { e ->
-                logger.e(TAG, "❌ Failed to clean user session", e)
-            }
-        }
+        petRepository.deletePetLocal(petId)
         sessionRepository.clearActivePetId()
+        logger.d(TAG, "🧹 Local-only cleanup for pet $petId")
     }
 }

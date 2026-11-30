@@ -1,5 +1,6 @@
 package com.bobryanskiy.hvostiki.feature.pair.data.remote
 
+import com.bobryanskiy.hvostiki.core.domain.util.Clock
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.bobryanskiy.hvostiki.data.remote.PairKeys
 import com.google.firebase.firestore.FieldValue
@@ -17,6 +18,7 @@ import kotlin.time.Duration.Companion.milliseconds
 @Singleton
 class FirestorePairRemoteDataSource @Inject constructor(
     private val db: FirebaseFirestore,
+    private val clock: Clock,
     private val logger: AppLogger
 ) : PairRemoteDataSource {
 
@@ -38,20 +40,19 @@ class FirestorePairRemoteDataSource @Inject constructor(
                     return@addSnapshotListener
                 }
 
-                if (snapshot?.exists() == true) {
-                    try {
-                        val dto = snapshot.toObject(PairDto::class.java)
-                        logger.d(
-                            TAG,
-                            "📦 Pair update: status=${dto?.status}, userId2=${dto?.userId2}"
-                        )
-                        trySend(dto)
-                    } catch (e: Exception) {
-                        logger.e(TAG, "Error parsing PairDto", e)
-                    }
-                } else {
-                    logger.d(TAG, "📦 Pair deleted: $pairId")
+                if (snapshot == null || !snapshot.exists()) {
                     trySend(null)
+                    return@addSnapshotListener
+                }
+                try {
+                    val dto = snapshot.toObject(PairDto::class.java)
+                    logger.d(
+                        TAG,
+                        "📦 Pair update: status=${dto?.status}, userId2=${dto?.userId2}"
+                    )
+                    trySend(dto)
+                } catch (e: Exception) {
+                    logger.e(TAG, "Error parsing PairDto", e)
                 }
             }
 
@@ -72,6 +73,18 @@ class FirestorePairRemoteDataSource @Inject constructor(
 
     override suspend fun getPair(pairId: String): PairDto? =
         db.collection("pairs").document(pairId).get().await().toObject(PairDto::class.java)
+
+    override suspend fun getPairsByUserId1(uid: String): List<Pair<String, PairDto>> =
+        db.collection("pairs").whereEqualTo("user_id_1", uid).get().await()
+            .documents.mapNotNull { doc -> doc.toObject(PairDto::class.java)?.let { doc.id to it } }
+
+    override suspend fun getPairsByUserId2(uid: String): List<Pair<String, PairDto>> =
+        db.collection("pairs").whereEqualTo("user_id_2", uid).get().await()
+            .documents.mapNotNull { doc -> doc.toObject(PairDto::class.java)?.let { doc.id to it } }
+
+    override suspend fun getPairsByPendingGuest(uid: String): List<Pair<String, PairDto>> =
+        db.collection("pairs").whereEqualTo("pending_request.guest_id", uid).get().await()
+            .documents.mapNotNull { doc -> doc.toObject(PairDto::class.java)?.let { doc.id to it } }
 
     override suspend fun upsertPair(pairId: String, dto: PairDto) {
         db.collection("pairs").document(pairId).set(dto).await()
@@ -97,7 +110,7 @@ class FirestorePairRemoteDataSource @Inject constructor(
         val snapshot = db.collection("pairs")
             .whereEqualTo("invite_key.code", inviteKey.uppercase())
             .whereEqualTo("status", "PENDING")
-            .whereGreaterThan("invite_key.expires_at", System.currentTimeMillis())
+            .whereGreaterThan("invite_key.expires_at", clock.currentTimeMillis())
             .limit(1)
             .get()
             .await()
@@ -130,7 +143,7 @@ class FirestorePairRemoteDataSource @Inject constructor(
             transaction.update(ref, "status", "ACTIVE")
             transaction.update(ref, "pending_request", FieldValue.delete())
             transaction.update(ref, "invite_key", FieldValue.delete())
-            transaction.update(ref, "updated_at", System.currentTimeMillis())
+            transaction.update(ref, "updated_at", clock.currentTimeMillis())
         }.await()
     }
 
@@ -147,9 +160,19 @@ class FirestorePairRemoteDataSource @Inject constructor(
                 "status", "PENDING",
                 "invite_key", FieldValue.delete(),
                 "pending_request", FieldValue.delete(),
-                "updated_at", System.currentTimeMillis()
+                "updated_at", clock.currentTimeMillis()
             )
             .await()
+    }
+
+    override suspend fun cancelJoinRequest(pairId: String, guestId: String) {
+        db.runTransaction { tx ->
+            val ref = db.collection("pairs").document(pairId)
+            val pending = tx.get(ref).get("pending_request") as? Map<*, *>
+            if (pending?.get("guest_id") == guestId) {
+                tx.update(ref, "pending_request", FieldValue.delete())
+            }
+        }.await()
     }
 
     override suspend fun endSession(pairId: String, callerId: String) {
@@ -159,7 +182,7 @@ class FirestorePairRemoteDataSource @Inject constructor(
                 "ended_at", FieldValue.serverTimestamp(),
                 "invite_key", FieldValue.delete(),
                 "pending_request", FieldValue.delete(),
-                "updated_at", System.currentTimeMillis()
+                "updated_at", clock.currentTimeMillis()
             )
             .await()
     }
@@ -167,14 +190,14 @@ class FirestorePairRemoteDataSource @Inject constructor(
     override suspend fun kickPartner(pairId: String, callerId: String, code: String, expiresAt: Long) {
         db.collection("pairs").document(pairId)
             .update(
-                "user_id_2", null,
+                "user_id_2", FieldValue.delete(),
                 "status", "PENDING",
                 "invite_key", mapOf(
                     "code" to code,
                     "expires_at" to expiresAt
                 ),
                 "pending_request", FieldValue.delete(),
-                "updated_at", System.currentTimeMillis()
+                "updated_at", clock.currentTimeMillis()
             )
             .await()
     }
@@ -231,7 +254,7 @@ class FirestorePairRemoteDataSource @Inject constructor(
 
     override suspend fun updatePairName(pairId: String, newName: String) {
         db.collection("pairs").document(pairId)
-            .update("name", newName, PairKeys.UPDATED_AT, System.currentTimeMillis())
+            .update("name", newName, PairKeys.UPDATED_AT, clock.currentTimeMillis())
             .await()
     }
 }

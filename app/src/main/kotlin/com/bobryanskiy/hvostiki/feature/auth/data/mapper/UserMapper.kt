@@ -10,7 +10,6 @@ import com.bobryanskiy.hvostiki.core.domain.model.User
  */
 fun UserDto.toDomain(): User = User(
     uid = uid,
-    email = email,
     nickname = nickname,
     activePetId = activePetId,
     activePairId = activePairId,
@@ -24,7 +23,6 @@ fun UserDto.toDomain(): User = User(
  */
 fun User.toDto(): UserDto = UserDto(
     uid = uid,
-    email = email,
     nickname = nickname,
     activePetId = activePetId,
     activePairId = activePairId,

@@ -6,7 +6,6 @@ import com.bobryanskiy.hvostiki.core.domain.model.PetLifeState
 import com.bobryanskiy.hvostiki.core.domain.model.PetLifeStatus
 import com.bobryanskiy.hvostiki.core.domain.model.PetProfile
 import com.bobryanskiy.hvostiki.core.domain.model.PetStats
-import com.bobryanskiy.hvostiki.core.domain.model.SyncStatus
 import com.bobryanskiy.hvostiki.core.domain.repository.BalanceConfigRepository
 import com.bobryanskiy.hvostiki.core.domain.repository.SessionRepository
 import com.bobryanskiy.hvostiki.core.domain.result.DomainResult

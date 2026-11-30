@@ -7,13 +7,13 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Room-реализация [LocalPetDataSource].
+ * Room-реализация [PetLocalDataSource].
  * Тонкая делегация в DAO — вся логика в repository.
  */
 @Singleton
-class RoomLocalPetDataSource @Inject constructor(
+class RoomPetLocalDataSource @Inject constructor(
     private val petDao: PetDao
-) : LocalPetDataSource {
+) : PetLocalDataSource {
 
     override fun observePet(petId: String): Flow<PetEntity?> = petDao.observePet(petId)
     override suspend fun getPet(petId: String): PetEntity? = petDao.getPet(petId)
@@ -42,6 +42,7 @@ class RoomLocalPetDataSource @Inject constructor(
         petDao.updateName(petId, name, timestamp)
 
     override suspend fun deletePet(petId: String) = petDao.deletePet(petId)
+    override suspend fun deleteAll() = petDao.deleteAll()
 
     override suspend fun getPendingPets(): List<PetEntity> = petDao.getPendingPets()
     override suspend fun getPetsByOwner(ownerId: String): List<PetEntity> = petDao.getPetsByOwner(ownerId)

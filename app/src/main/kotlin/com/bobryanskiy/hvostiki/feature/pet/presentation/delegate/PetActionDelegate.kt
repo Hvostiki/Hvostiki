@@ -1,6 +1,8 @@
 package com.bobryanskiy.hvostiki.feature.pet.presentation.delegate
 
+import com.bobryanskiy.hvostiki.core.alarm.PetAlarmManager
 import com.bobryanskiy.hvostiki.core.domain.model.PetAction
+import com.bobryanskiy.hvostiki.core.domain.repository.SessionRepository
 import com.bobryanskiy.hvostiki.core.domain.result.DomainResult
 import com.bobryanskiy.hvostiki.core.domain.result.PetResult
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
@@ -24,6 +26,8 @@ import kotlin.time.Duration.Companion.milliseconds
 class PetActionDelegate @Inject constructor(
     private val applyActionUseCase: ApplyPetActionUseCase,
     private val petRepository: PetRepository,
+    private val sessionRepository: SessionRepository,
+    private val petAlarmManager: PetAlarmManager,
     private val notificationsCoordinator: PetNotificationsCoordinator,
     private val logger: AppLogger
 ) {
@@ -49,10 +53,15 @@ class PetActionDelegate @Inject constructor(
     }
 
     /**
-     * Удаляет пета.
+     * У
+     * даляет пета.
      */
-    suspend fun abandonPet(petId: String): PetResult<Unit> =
-        petRepository.deletePet(petId)
+    suspend fun abandonPet(petId: String): PetResult<Unit> {
+        petAlarmManager.cancelCheck(petId)
+        val result = petRepository.deletePet(petId)
+        if (result is DomainResult.Success) sessionRepository.clearActivePetId()
+        return result
+    }
 
     /**
      * Тестовое уведомление + ручная проверка (для отладки).

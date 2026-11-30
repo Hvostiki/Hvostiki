@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.google.services)
+    alias(libs.plugins.firebase.crashlytics)
     alias(libs.plugins.hilt)
     alias(libs.plugins.ksp)
     alias(libs.plugins.room)
@@ -13,7 +14,9 @@ plugins {
 android {
     namespace = "com.bobryanskiy.hvostiki"
     compileSdk {
-        version = release(37)
+        version = release(37) {
+            minorApiLevel = 1
+        }
     }
 
     defaultConfig {
@@ -133,12 +136,11 @@ dependencies {
     implementation(libs.androidx.material.icons)
     implementation(libs.google.material)
 
-    implementation(libs.play.services.auth)
+    implementation(libs.firebase.crashlytics)
     implementation(libs.androidx.work.runtime.ktx)
 
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.config)
-    implementation(libs.firebase.analytics)
     implementation(libs.firebase.firestore)
     implementation(libs.firebase.auth)
 

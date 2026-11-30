@@ -2,10 +2,10 @@ package com.bobryanskiy.hvostiki.core.domain.model
 
 data class GameBalanceConfig(
     // Decay rates (скорость падения статов)
-    val secondsPerHungerPoint: Long = 1L,
-    val secondsPerEnergyPoint: Long = 120L,
-    val secondsPerCleanlinessPoint: Long = 60L,
-    val secondsPerHappinessPoint: Long = 60L,
+    val secondsPerHungerPoint: Long = 900L,
+    val secondsPerEnergyPoint: Long = 1200L,
+    val secondsPerCleanlinessPoint: Long = 1800L,
+    val secondsPerHappinessPoint: Long = 1500L,
 
     // Thresholds
     val criticalThreshold: Int = 15,
