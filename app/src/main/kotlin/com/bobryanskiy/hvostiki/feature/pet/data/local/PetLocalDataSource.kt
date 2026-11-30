@@ -6,9 +6,9 @@ import kotlinx.coroutines.flow.Flow
 
 /**
  * Контракт локального хранилища (Room).
- * Реализация: [RoomLocalPetDataSource].
+ * Реализация: [RoomPetLocalDataSource].
  */
-interface LocalPetDataSource {
+interface PetLocalDataSource {
 
     fun observePet(petId: String): Flow<PetEntity?>
     suspend fun getPet(petId: String): PetEntity?
@@ -33,6 +33,7 @@ interface LocalPetDataSource {
     suspend fun updatePairId(petId: String, pairId: String?, timestamp: Long)
     suspend fun updateName(petId: String, name: String, timestamp: Long)
     suspend fun deletePet(petId: String)
+    suspend fun deleteAll()
 
     suspend fun getPendingPets(): List<PetEntity>
     suspend fun getPetsByOwner(ownerId: String): List<PetEntity>

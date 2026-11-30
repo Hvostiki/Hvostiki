@@ -47,6 +47,10 @@
     <string name="no_account">Don\'t have an account?</string>
     <string name="sign_in">Sign In</string>
     <string name="sign_up">Sign Up</string>
+    <string name="btn_delete_account">Delete account</string>
+    <string name="confirm_delete_account_title">Delete account?</string>
+    <string name="confirm_delete_account_message">Pet, pairs and all data will be deleted forever.</string>
+    <string name="btn_confirm_delete_account">Delete</string>
 
     <!-- Auth Errors -->
     <string name="error_auth_failed">Authentication failed</string>
@@ -55,6 +59,8 @@
     <string name="error_short_password">Password must be at least 6 characters</string>
     <string name="error_email_exists">This email is already registered</string>
     <string name="error_weak_password">Password is too weak</string>
+    <string name="delete_account_error_title">Delete account error</string>
+    <string name="delete_account_error_message">Relogin and try again.</string>
 
     <!-- Profile Screen -->
     <string name="profile_owner_label">Owner Email</string>
@@ -281,19 +287,19 @@
     <string name="nickname_hint">Enter your nickname</string>
 
     <string name="error_empty_pet_name">Pet name cannot be empty</string>
-    <string name="error_pet_name_too_short" tools:ignore="PluralsCandidate">Name is too short (min %1$d characters)</string>
-    <string name="error_pet_name_too_long" tools:ignore="PluralsCandidate">Name is too long (max %1$d characters)</string>
-    <string name="error_pet_name_invalid_chars" tools:ignore="PluralsCandidate">Name contains invalid characters</string>
+    <string name="error_pet_name_too_short">Name is too short</string>
+    <string name="error_pet_name_too_long">Name is too long</string>
+    <string name="error_pet_name_invalid_chars">Name contains invalid characters</string>
 
     <string name="error_empty_pair_name">Pair name cannot be empty</string>
-    <string name="error_pair_name_too_short" tools:ignore="PluralsCandidate">Name is too short (min %1$d characters)</string>
-    <string name="error_pair_name_too_long" tools:ignore="PluralsCandidate">Name is too long (max %1$d characters)</string>
-    <string name="error_pair_name_invalid_chars" tools:ignore="PluralsCandidate">Name contains invalid characters</string>
+    <string name="error_pair_name_too_short">Name is too short</string>
+    <string name="error_pair_name_too_long">Name is too long</string>
+    <string name="error_pair_name_invalid_chars">Name contains invalid characters</string>
 
     <string name="error_empty_nickname">Nickname cannot be empty</string>
-    <string name="error_nickname_too_short" tools:ignore="PluralsCandidate">Nickname is too short (min %1$d characters)</string>
-    <string name="error_nickname_too_long" tools:ignore="PluralsCandidate">Nickname is too long (max %1$d characters)</string>
-    <string name="error_nickname_invalid_chars" tools:ignore="PluralsCandidate">Nickname contains invalid characters</string>
+    <string name="error_nickname_too_short">Nickname is too short</string>
+    <string name="error_nickname_too_long">Nickname is too long</string>
+    <string name="error_nickname_invalid_chars">Nickname contains invalid characters</string>
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>
@@ -316,11 +322,12 @@
 
     <!-- Notification Channels -->
     <string name="notif_channel_urgent">Urgent pet alerts</string>
-    <string name="notif_channel_urgent_desc">Critical notifications with sound and vibration</string>
-    <string name="notif_channel_normal">Pet alerts (silent)</string>
-    <string name="notif_channel_normal_desc">Critical notifications without sound</string>
-    <string name="notif_channel_silent">Regular pet updates</string>
-    <string name="notif_channel_silent_desc">Non-critical notifications</string>
+    <string name="notif_channel_urgent_desc">Critical states and death notifications with sound</string>
+    <string name="notif_channel_regular">Regular pet updates</string>
+    <string name="notif_channel_regular_desc">Warning notifications with sound</string>
+
+    <string name="notifications_disabled">Notifications disabled</string>
+    <string name="notifications_enable_btn">Enable notifications</string>
 
     <string name="show_password">Show password</string>
     <string name="hide_password">Hide password</string>

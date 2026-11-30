@@ -3,6 +3,8 @@ package com.bobryanskiy.hvostiki.core.receiver
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.bobryanskiy.hvostiki.core.alarm.PetAlarmManager
+import com.bobryanskiy.hvostiki.core.domain.repository.SettingsRepository
 import com.bobryanskiy.hvostiki.core.domain.result.DomainResult
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.bobryanskiy.hvostiki.core.notification.NotificationHelper
@@ -13,6 +15,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -27,6 +30,10 @@ class CriticalStateReceiver : BroadcastReceiver() {
     lateinit var notificationStringResolver: NotificationStringResolver
     @Inject
     lateinit var notificationHelper: NotificationHelper
+    @Inject
+    lateinit var settingsRepository: SettingsRepository
+    @Inject
+    lateinit var petAlarmManager: PetAlarmManager
     @Inject
     lateinit var logger: AppLogger
 
@@ -58,29 +65,33 @@ class CriticalStateReceiver : BroadcastReceiver() {
                             return@launch
                         }
 
+                        val notificationsEnabled =
+                            settingsRepository.observeNotificationsEnabled().first()
+
                         val notification = prepareNotificationUseCase(pet)
-                        if (!notification.shouldShow) {
-                            logger.d(TAG, "⏭️ Notification not needed for ${pet.profile.name}")
-                            return@launch
-                        }
+                        if (notification.shouldShow && notificationsEnabled) {
+                            val title = notificationStringResolver.resolveTitle(notification)
+                            val message = notificationStringResolver.resolveMessage(notification)
 
-                        val title = notificationStringResolver.resolveTitle(notification)
-                        val message = notificationStringResolver.resolveMessage(notification)
-
-                        logger.d(TAG, "🔔 Showing notification: $title")
-
-                        notificationHelper.showPetNotification(
-                            NotificationHelper.NotificationData(
-                                petId = notification.petId,
-                                petName = notification.petName,
-                                title = title,
-                                message = message,
-                                isUrgent = notification.isUrgent,
-                                status = notification.status
+                            notificationHelper.showPetNotification(
+                                NotificationHelper.NotificationData(
+                                    petId = notification.petId,
+                                    petName = notification.petName,
+                                    title = title,
+                                    message = message,
+                                    isUrgent = notification.isUrgent,
+                                    status = notification.status
+                                )
                             )
+                            logger.d(TAG, "✅ Notification shown for ${pet.profile.name}")
+                        } else {
+                            logger.d(TAG, "⏭️ Notification not needed for ${pet.profile.name}")
+                        }
+                        petAlarmManager.scheduleSmartAlarm(
+                            petId = petId,
+                            pet = pet,
+                            notificationsEnabled = notificationsEnabled
                         )
-
-                        logger.d(TAG, "✅ Notification shown successfully")
                     }
                     is DomainResult.Failure -> {
                         logger.w(TAG, "Failed to get pet $petId: ${result.error}")

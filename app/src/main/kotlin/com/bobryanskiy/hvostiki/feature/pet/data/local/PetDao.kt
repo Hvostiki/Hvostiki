@@ -108,4 +108,7 @@ interface PetDao {
 
     @Query("DELETE FROM pets WHERE id = :petId")
     suspend fun deletePet(petId: String)
+
+    @Query("DELETE FROM pets")
+    suspend fun deleteAll()
 }

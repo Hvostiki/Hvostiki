@@ -20,6 +20,8 @@ interface PetRepository {
     suspend fun updatePairId(petId: String, pairId: String?): PetResult<Unit>
     suspend fun updatePetName(petId: String, name: String): PetResult<Unit>
     suspend fun deletePet(petId: String): PetResult<Unit>
+    suspend fun deletePetLocal(petId: String): PetResult<Unit>
+    suspend fun clearLocalPets(): PetResult<Unit>
 
     suspend fun syncPetsForOwner(ownerId: String): PetResult<List<Pet>>
     suspend fun syncPetById(petId: String): PetResult<Pet>

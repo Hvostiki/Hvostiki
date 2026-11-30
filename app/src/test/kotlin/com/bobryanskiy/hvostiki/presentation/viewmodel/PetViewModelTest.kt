@@ -13,7 +13,6 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import org.mockito.kotlin.mock
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class PetViewModelTest {
 
     private fun createViewModel(): PetViewModel {
@@ -24,7 +23,8 @@ class PetViewModelTest {
             actionDelegate = mock(),
             taskGenerator = mock(),
             logger = mock(),
-            ioDispatcher = testDispatcher
+            ioDispatcher = testDispatcher,
+            sessionRepository = mock()
         )
     }
 

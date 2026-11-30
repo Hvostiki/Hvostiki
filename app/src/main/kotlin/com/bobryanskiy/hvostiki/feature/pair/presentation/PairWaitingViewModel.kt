@@ -8,8 +8,10 @@ import com.bobryanskiy.hvostiki.R
 import com.bobryanskiy.hvostiki.core.domain.error.toUiErrorStringRes
 import com.bobryanskiy.hvostiki.core.domain.model.PairStatus
 import com.bobryanskiy.hvostiki.core.domain.model.PendingRequest
+import com.bobryanskiy.hvostiki.core.domain.repository.BalanceConfigRepository
 import com.bobryanskiy.hvostiki.core.domain.result.DomainResult
 import com.bobryanskiy.hvostiki.core.domain.util.Clock
+import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.bobryanskiy.hvostiki.core.util.updateState
 import com.bobryanskiy.hvostiki.feature.auth.domain.UserRepository
 import com.bobryanskiy.hvostiki.feature.pair.domain.PairRepository
@@ -45,6 +47,8 @@ class PairWaitingViewModel @Inject constructor(
     private val observeRequestsUseCase: ObservePendingRequestsUseCase,
     private val acceptRequestUseCase: AcceptJoinRequestUseCase,
     private val rejectRequestUseCase: RejectJoinRequestUseCase,
+    private val balanceConfigRepository: BalanceConfigRepository,
+    private val logger: AppLogger,
     private val clock: Clock
 ) : ViewModel() {
 
@@ -67,7 +71,10 @@ class PairWaitingViewModel @Inject constructor(
     private fun observePair() {
         pairJob = viewModelScope.launch {
             pairRepository.observePair(pairId)
-                .catch { /* ignore */ }
+                .catch { e ->
+                    logger.w(TAG, "observePair failed for %pairId", e)
+                    _uiState.value = PairWaitingUiState.Error(R.string.error_unknown)
+                }
                 .collect { pair ->
                     when {
                         pair == null -> {
@@ -119,7 +126,7 @@ class PairWaitingViewModel @Inject constructor(
                     if (current is PairWaitingUiState.Waiting) {
                         _uiState.value = current.copy(
                             inviteCode = result.data,
-                            expiresAt = clock.currentTimeMillis() + 5 * 60 * 1000L
+                            expiresAt = clock.currentTimeMillis() + balanceConfigRepository.get().inviteValidityMs
                         )
                     }
                 }
@@ -155,8 +162,9 @@ class PairWaitingViewModel @Inject constructor(
     }
 
     override fun onCleared() {
-        super.onCleared()
         pairJob?.cancel()
         requestsJob?.cancel()
     }
+
+    private companion object { const val TAG = "PairWaitingVM" }
 }

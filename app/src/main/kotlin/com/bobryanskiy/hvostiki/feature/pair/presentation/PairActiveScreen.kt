@@ -368,7 +368,7 @@ private fun PairActiveContent(
                         style = MaterialTheme.typography.labelMedium
                     )
                     Text(
-                        "${state.partnerId.take(8)}...",
+                        state.partnerNickname ?: "${state.partnerId.take(8)}...",
                         style = MaterialTheme.typography.bodyLarge
                     )
                 }

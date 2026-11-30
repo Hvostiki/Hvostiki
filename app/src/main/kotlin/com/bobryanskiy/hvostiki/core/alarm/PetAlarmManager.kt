@@ -4,13 +4,11 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import com.bobryanskiy.hvostiki.BuildConfig
 import com.bobryanskiy.hvostiki.core.domain.model.Pet
 import com.bobryanskiy.hvostiki.core.domain.repository.BalanceConfigRepository
 import com.bobryanskiy.hvostiki.core.domain.util.Clock
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
-import com.bobryanskiy.hvostiki.MainActivity
 import com.bobryanskiy.hvostiki.core.receiver.CriticalStateReceiver
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -47,12 +45,6 @@ class PetAlarmManager @Inject constructor(
             return
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-            && !alarmManager.canScheduleExactAlarms()) {
-            logger.w(TAG, "⚠️ No exact alarm permission for $petId")
-            return
-        }
-
         val currentTime = clock.currentTimeMillis()
 
         val triggerTime = if (BuildConfig.DEBUG) {
@@ -69,10 +61,8 @@ class PetAlarmManager @Inject constructor(
                 currentTime = currentTime
             )
 
-            val smartInterval = (minOfNotNull(warningTime, criticalTime)
-                ?: (currentTime + config.defaultAlarmIntervalMs)) - currentTime
-
-            currentTime + smartInterval.coerceAtLeast(config.minAlarmIntervalMs)
+            minOfNotNull(warningTime, criticalTime)
+                ?: (currentTime + config.defaultAlarmIntervalMs)
         }
 
         val interval = (triggerTime - currentTime).coerceAtLeast(config.minAlarmIntervalMs)
@@ -91,23 +81,15 @@ class PetAlarmManager @Inject constructor(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val showIntent = Intent(context, MainActivity::class.java).apply {
-            putExtra("petId", petId)
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
-        val showPendingIntent = PendingIntent.getActivity(
-            context,
-            "${petId}_show".hashCode(),
-            showIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
         try {
-            val alarmInfo = AlarmManager.AlarmClockInfo(finalTriggerTime, showPendingIntent)
-            alarmManager.setAlarmClock(alarmInfo, alarmPendingIntent)
-            logger.d(TAG, "✅ Alarm clock set for $petId at $finalTriggerTime")
+            alarmManager.setAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP,
+                finalTriggerTime,
+                alarmPendingIntent
+            )
+            logger.d(TAG, "✅ Alarm set for $petId at $finalTriggerTime")
         } catch (e: SecurityException) {
-            logger.e(TAG, "❌ Failed to set alarm clock for $petId: ${e.message}", e)
+            logger.e(TAG, "❌ Failed to set alarm for $petId: ${e.message}", e)
         }
     }
 

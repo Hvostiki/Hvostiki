@@ -95,7 +95,7 @@ fun JoinPairScreen(
                 is JoinPairUiState.SendingRequest -> LoadingContent(message = sendingText)
                 is JoinPairUiState.WaitingForApproval -> WaitingForApprovalContent(
                     pairName = state.pairName,
-                    onDismiss = { viewModel.resetState(); onNavigateBack() }
+                    onDismiss = { viewModel.cancelWaiting(onNavigateBack) }
                 )
                 is JoinPairUiState.Error -> ErrorContent(
                     messageResId = state.messageResId,

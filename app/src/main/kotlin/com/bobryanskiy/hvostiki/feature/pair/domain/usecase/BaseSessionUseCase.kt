@@ -3,7 +3,6 @@ package com.bobryanskiy.hvostiki.feature.pair.domain.usecase
 import com.bobryanskiy.hvostiki.core.domain.error.PairError
 import com.bobryanskiy.hvostiki.core.domain.model.PairStatus
 import com.bobryanskiy.hvostiki.core.domain.model.PetPair
-import com.bobryanskiy.hvostiki.core.domain.repository.SessionRepository
 import com.bobryanskiy.hvostiki.core.domain.result.DomainResult
 import com.bobryanskiy.hvostiki.core.domain.result.PairResult
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
@@ -20,7 +19,6 @@ import com.bobryanskiy.hvostiki.feature.pair.domain.PairRepository
  */
 abstract class BaseSessionUseCase(
     protected val pairRepository: PairRepository,
-    protected val sessionRepository: SessionRepository,
     protected val logger: AppLogger
 ) {
 

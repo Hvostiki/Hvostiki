@@ -3,9 +3,15 @@ package com.bobryanskiy.hvostiki.feature.pet.domain.usecase
 import com.bobryanskiy.hvostiki.core.domain.model.Pet
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.bobryanskiy.hvostiki.feature.pet.domain.PetRepository
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.isActive
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Наблюдает пета и сразу применяет распад статов.
@@ -27,7 +33,9 @@ class ObservePetWithDecayUseCase @Inject constructor(
     }
 
     operator fun invoke(petId: String): Flow<Pet?> =
-        petRepository.observePet(petId).map { pet ->
+        petRepository.observePet(petId)
+            .combine(ticker()) { pet, _ -> pet }
+            .map { pet ->
             if (pet == null) return@map null
 
             val decayResult = checkPetLifeDecayUseCase(pet)
@@ -42,4 +50,11 @@ class ObservePetWithDecayUseCase @Inject constructor(
 
             decayResult.pet
         }
+}
+
+private fun ticker(): Flow<Unit> = flow {
+    while (currentCoroutineContext().isActive) {
+        emit(Unit)
+        delay(30_000.milliseconds)
+    }
 }

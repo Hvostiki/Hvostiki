@@ -7,6 +7,7 @@ import com.bobryanskiy.hvostiki.R
 import com.bobryanskiy.hvostiki.core.domain.error.toUiErrorStringRes
 import com.bobryanskiy.hvostiki.core.domain.model.Pet
 import com.bobryanskiy.hvostiki.core.domain.model.PetAction
+import com.bobryanskiy.hvostiki.core.domain.repository.SessionRepository
 import com.bobryanskiy.hvostiki.core.domain.result.DomainResult
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.bobryanskiy.hvostiki.di.IoDispatcher
@@ -21,6 +22,8 @@ import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -30,11 +33,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
+import kotlin.time.Duration.Companion.milliseconds
 
 sealed class PetUiState {
     data object Loading : PetUiState()
     data class Content(val pet: Pet) : PetUiState()
     data class GameOver(val pet: Pet) : PetUiState()
+    data object NotFound : PetUiState()
 }
 
 sealed interface UiEvent {
@@ -66,11 +71,12 @@ class PetViewModel @Inject constructor(
     private val lifecycleDelegate: PetLifecycleDelegate,
     private val actionDelegate: PetActionDelegate,
     private val taskGenerator: MathTaskGeneratorUseCase,
+    private val sessionRepository: SessionRepository,
     private val logger: AppLogger,
     @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher
 ) : ViewModel() {
 
-    private val petId: String = checkNotNull(savedStateHandle["petId"])
+    val petId: String = checkNotNull(savedStateHandle["petId"])
 
     private val _uiState = MutableStateFlow<PetUiState>(PetUiState.Loading)
     val uiState: StateFlow<PetUiState> = _uiState.asStateFlow()
@@ -89,6 +95,7 @@ class PetViewModel @Inject constructor(
 
     companion object {
         private const val TAG = "PetVM"
+        private const val NOT_FOUND_TIMEOUT_MS = 5_000L
     }
 
     /**
@@ -161,9 +168,21 @@ class PetViewModel @Inject constructor(
         activePetJob?.cancel()
     }
 
-    private suspend fun observePetState() {
+    private suspend fun observePetState() = coroutineScope {
         try {
+            val notFoundGuard = launch {
+                delay(NOT_FOUND_TIMEOUT_MS.milliseconds)
+                if (_uiState.value is PetUiState.Loading) {
+                    logger.w(TAG, "Pet $petId not found within ${NOT_FOUND_TIMEOUT_MS}ms, clearing session")
+                    sessionRepository.clearActivePetId()
+                    _uiState.value = PetUiState.NotFound
+                }
+            }
+
             stateDelegate.observePetUiState(petId).collect { state ->
+                if (state is PetUiState.Content || state is PetUiState.GameOver) {
+                    notFoundGuard.cancel()
+                }
                 _uiState.value = state
                 if (state is PetUiState.GameOver) {
                     handleDeathOnce(state.pet)

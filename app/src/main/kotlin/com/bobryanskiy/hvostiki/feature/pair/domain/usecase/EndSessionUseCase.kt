@@ -1,13 +1,13 @@
 package com.bobryanskiy.hvostiki.feature.pair.domain.usecase
 
 import com.bobryanskiy.hvostiki.core.domain.error.PairError
-import com.bobryanskiy.hvostiki.core.domain.repository.SessionRepository
 import com.bobryanskiy.hvostiki.core.domain.result.DomainResult
 import com.bobryanskiy.hvostiki.core.domain.result.PairResult
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.bobryanskiy.hvostiki.feature.pair.domain.PairRepository
 import com.bobryanskiy.hvostiki.feature.pet.domain.PetRepository
 import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Завершает пару (только Host может вызвать).
@@ -22,10 +22,9 @@ import javax.inject.Inject
  */
 class EndSessionUseCase @Inject constructor(
     pairRepository: PairRepository,
-    sessionRepository: SessionRepository,
     logger: AppLogger,
     private val petRepository: PetRepository
-) : BaseSessionUseCase(pairRepository, sessionRepository, logger) {
+) : BaseSessionUseCase(pairRepository, logger) {
 
     suspend operator fun invoke(pairId: String, callerId: String): PairResult<Unit> {
         val pairResult = validateAndGetPair(pairId, callerId)
@@ -46,11 +45,9 @@ class EndSessionUseCase @Inject constructor(
             return endResult
         }
 
-        runCatching {
-            petRepository.updatePairId(pair.currentPetId, null)
-        }.onFailure { e ->
-            logger.w(tag, "Failed to clear pet's currentPairId: ${e.message}")
-        }
+        try { petRepository.updatePairId(pair.currentPetId, null) }
+        catch (e: CancellationException) { throw e }
+        catch (e: Exception) { logger.w(tag, "Failed to clear pet's currentPairId", e) }
 
         logger.d(tag, "✅ Pair $pairId ended by host $callerId")
         return DomainResult.Success(Unit)

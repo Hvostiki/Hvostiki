@@ -2,9 +2,6 @@ package com.bobryanskiy.hvostiki.di
 
 import android.content.Context
 import androidx.room.Room
-import androidx.room.migration.Migration
-import androidx.sqlite.db.SupportSQLiteDatabase
-import com.bobryanskiy.hvostiki.feature.pair.data.local.PairDao
 import com.bobryanskiy.hvostiki.feature.pet.data.local.PetDao
 import com.bobryanskiy.hvostiki.data.database.AppDatabase
 import dagger.Module
@@ -29,8 +26,4 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun providePetDao(database: AppDatabase): PetDao = database.petDao()
-
-    @Provides
-    @Singleton
-    fun providePairDao(database: AppDatabase): PairDao = database.pairDao()
 }

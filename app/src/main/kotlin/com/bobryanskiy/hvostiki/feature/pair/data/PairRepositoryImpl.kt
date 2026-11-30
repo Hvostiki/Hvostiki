@@ -4,14 +4,13 @@ import com.bobryanskiy.hvostiki.core.domain.error.PairError
 import com.bobryanskiy.hvostiki.core.domain.model.PairStatus
 import com.bobryanskiy.hvostiki.core.domain.model.PendingRequest
 import com.bobryanskiy.hvostiki.core.domain.model.PetPair
+import com.bobryanskiy.hvostiki.core.domain.repository.BalanceConfigRepository
 import com.bobryanskiy.hvostiki.core.domain.result.DomainResult
 import com.bobryanskiy.hvostiki.core.domain.result.PairResult
 import com.bobryanskiy.hvostiki.core.domain.util.Clock
 import com.bobryanskiy.hvostiki.core.domain.util.NameLimits
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
-import com.bobryanskiy.hvostiki.di.IoDispatcher
 import com.bobryanskiy.hvostiki.feature.auth.domain.UserRepository
-import com.bobryanskiy.hvostiki.feature.pair.data.local.LocalPairDataSource
 import com.bobryanskiy.hvostiki.feature.pair.data.mapper.toDomain
 import com.bobryanskiy.hvostiki.feature.pair.data.remote.FirestorePairRemoteDataSource
 import com.bobryanskiy.hvostiki.feature.pair.data.remote.PairDto
@@ -20,7 +19,6 @@ import com.bobryanskiy.hvostiki.feature.pet.domain.PetRepository
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
@@ -30,17 +28,15 @@ import javax.inject.Singleton
 @Singleton
 class PairRepositoryImpl @Inject constructor(
     private val remote: FirestorePairRemoteDataSource,
-    private val local: LocalPairDataSource,
     private val petRepository: PetRepository,
     private val userRepository: UserRepository,
+    private val balanceConfigRepository: BalanceConfigRepository,
     private val clock: Clock,
-    private val logger: AppLogger,
-    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher
+    private val logger: AppLogger
 ) : PairRepository {
 
     companion object {
         private const val TAG = "PairRepo"
-        private const val INVITE_KEY_TTL_MS = 5 * 60 * 1_000L
     }
 
     override fun observePair(pairId: String): Flow<PetPair?> =
@@ -99,8 +95,9 @@ class PairRepositoryImpl @Inject constructor(
     }
 
     override suspend fun generateInviteKey(pairId: String): PairResult<String> = try {
+        val config = balanceConfigRepository.get()
         val code = generateRandomCode()
-        val expiresAt = clock.currentTimeMillis() + INVITE_KEY_TTL_MS
+        val expiresAt = clock.currentTimeMillis() + config.inviteValidityMs
 
         remote.generateInviteKey(pairId, code, expiresAt)
 
@@ -165,14 +162,23 @@ class PairRepositoryImpl @Inject constructor(
         DomainResult.Failure(mapToPairError(e))
     }
 
+    override suspend fun cancelJoinRequest(pairId: String, guestId: String): PairResult<Unit> = try {
+        remote.cancelJoinRequest(pairId, guestId)
+        DomainResult.Success(Unit)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        logger.e(TAG, "cancelJoinRequest failed", e)
+        DomainResult.Failure(mapToPairError(e))
+    }
+
     override suspend fun leaveSession(pairId: String, userId: String): PairResult<Unit> = try {
         remote.leaveSession(pairId, userId)
-
         userRepository.updateUserSession(userId, null, null)
-
         DomainResult.Success(Unit)
+    } catch (e: CancellationException) {
+        throw e
     } catch (e: Throwable) {
-        if (e is CancellationException) throw e
         logger.e(TAG, "leaveSession failed", e)
         DomainResult.Failure(mapToPairError(e))
     }
@@ -190,8 +196,9 @@ class PairRepositoryImpl @Inject constructor(
     }
 
     override suspend fun kickPartner(pairId: String, callerId: String): PairResult<Unit> = try {
+        val config = balanceConfigRepository.get()
         val code = generateRandomCode()
-        val expiresAt = clock.currentTimeMillis() + INVITE_KEY_TTL_MS
+        val expiresAt = clock.currentTimeMillis() + config.inviteValidityMs
 
         remote.kickPartner(pairId, callerId, code, expiresAt)
         DomainResult.Success(Unit)
@@ -226,8 +233,47 @@ class PairRepositoryImpl @Inject constructor(
         DomainResult.Failure(mapToPairError(e))
     }
 
+    override suspend fun getPairsWhereHost(uid: String): PairResult<List<PetPair>> = try {
+        DomainResult.Success(
+            remote.getPairsByUserId1(uid).map { (id, dto) -> dto.toDomain(id) }
+        )
+    } catch (e: Throwable) {
+        if (e is CancellationException) throw e
+        logger.e(TAG, "getPairsWhereHost failed", e)
+        DomainResult.Failure(mapToPairError(e))
+    }
+
+    override suspend fun getPairsWhereGuest(uid: String): PairResult<List<PetPair>> = try {
+        DomainResult.Success(
+            remote.getPairsByUserId2(uid).map { (id, dto) -> dto.toDomain(id) }
+        )
+    } catch (e: Throwable) {
+        if (e is CancellationException) throw e
+        logger.e(TAG, "getPairsWhereGuest failed", e)
+        DomainResult.Failure(mapToPairError(e))
+    }
+
+    override suspend fun getPairsWherePendingGuest(uid: String): PairResult<List<PetPair>> = try {
+        DomainResult.Success(
+            remote.getPairsByPendingGuest(uid).map { (id, dto) -> dto.toDomain(id) }
+        )
+    } catch (e: Throwable) {
+        if (e is CancellationException) throw e
+        logger.e(TAG, "getPairsWherePendingGuest failed", e)
+        DomainResult.Failure(mapToPairError(e))
+    }
+
+    override suspend fun deletePair(pairId: String): PairResult<Unit> = try {
+        remote.deletePair(pairId)
+        DomainResult.Success(Unit)
+    } catch (e: Throwable) {
+        if (e is CancellationException) throw e
+        logger.e(TAG, "deletePair failed", e)
+        DomainResult.Failure(mapToPairError(e))
+    }
+
     private fun generateRandomCode(length: Int = 6): String {
-        val chars = ('A'..'Z') + ('0'..'9')
+        val chars = ('A'..'Z').plusElement(('0'..'9'))
         return (1..length).map { chars.random() }.joinToString("")
     }
 

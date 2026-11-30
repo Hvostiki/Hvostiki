@@ -13,6 +13,7 @@ import com.bobryanskiy.hvostiki.feature.auth.data.remote.UserDto
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CoroutineDispatcher
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.cancellation.CancellationException
 
 @Singleton
 class UserRepositoryImpl @Inject constructor(
@@ -72,7 +74,6 @@ class UserRepositoryImpl @Inject constructor(
     override suspend fun createUser(uid: String) {
         val userDto = UserDto(
             uid = uid,
-            email = auth.currentUser?.email,  // ← сохраняем email при создании
             createdAt = clock.currentTimeMillis()
         )
         firestore.collection(USERS_COLLECTION).document(uid)
@@ -89,15 +90,19 @@ class UserRepositoryImpl @Inject constructor(
      */
     override suspend fun updateUserSession(uid: String, petId: String?, pairId: String?) {
         val updates = mutableMapOf<String, Any>()
-
         updates["active_pet_id"] = petId ?: FieldValue.delete()
         updates["active_pair_id"] = pairId ?: FieldValue.delete()
 
-        firestore.collection(USERS_COLLECTION).document(uid)
-            .set(updates, SetOptions.merge())
-            .await()
-
-        logger.d(TAG, "✅ User session updated: petId=$petId, pairId=$pairId")
+        try {
+            firestore.collection(USERS_COLLECTION).document(uid)
+                .update(updates)
+                .await()
+            logger.d(TAG, "✅ User session updated: petId=$petId, pairId=$pairId")
+        } catch (e: FirebaseFirestoreException) {
+            if (e.code == FirebaseFirestoreException.Code.NOT_FOUND) {
+                logger.d(TAG, "User doc absent, session write skipped: $uid")
+            } else throw e
+        }
     }
 
     /**
@@ -127,6 +132,8 @@ class UserRepositoryImpl @Inject constructor(
             .await()
         logger.d(TAG, "✅ Nickname updated for $uid: $nickname")
         DomainResult.Success(Unit)
+    } catch (e: CancellationException) {
+        throw e
     } catch (e: Exception) {
         logger.e(TAG, "Failed to update nickname for $uid", e)
         DomainResult.Failure(UserError.Unknown)
@@ -135,8 +142,20 @@ class UserRepositoryImpl @Inject constructor(
     override suspend fun getUserNickname(uid: String): String? = try {
         val doc = firestore.collection(USERS_COLLECTION).document(uid).get().await()
         doc.getString("nickname")
+    } catch (e: CancellationException) {
+        throw e
     } catch (e: Exception) {
         logger.w(TAG, "Failed to get nickname for $uid", e)
         null
+    }
+
+    override suspend fun deleteOwnDoc(uid: String): UserResult<Unit> = try {
+        firestore.collection(USERS_COLLECTION).document(uid).delete().await()
+        logger.d(TAG, "🗑️ User doc deleted: $uid")
+        DomainResult.Success(Unit)
+    } catch (e: CancellationException) { throw e }
+    catch (e: Exception) {
+        logger.e(TAG, "Failed to delete user doc $uid", e)
+        DomainResult.Failure(UserError.Unknown)
     }
 }

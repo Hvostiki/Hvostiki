@@ -13,6 +13,7 @@ import com.bobryanskiy.hvostiki.feature.pair.domain.usecase.EndSessionUseCase
 import com.bobryanskiy.hvostiki.feature.pair.domain.usecase.KickPartnerUseCase
 import com.bobryanskiy.hvostiki.feature.pair.domain.usecase.LeaveSessionUseCase
 import com.bobryanskiy.hvostiki.core.domain.error.toUiErrorStringRes
+import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,7 +29,8 @@ sealed interface PairActiveUiState {
         val pairId: String,
         val pairName: String,
         val isCreator: Boolean,
-        val partnerId: String?
+        val partnerId: String?,
+        val partnerNickname: String?
     ) : PairActiveUiState
     data object Ended : PairActiveUiState
     data class Error(@param:StringRes val messageResId: Int) : PairActiveUiState
@@ -41,13 +43,17 @@ class PairActiveViewModel @Inject constructor(
     private val userRepository: UserRepository,
     private val endSessionUseCase: EndSessionUseCase,
     private val kickPartnerUseCase: KickPartnerUseCase,
-    private val leaveSessionUseCase: LeaveSessionUseCase
+    private val leaveSessionUseCase: LeaveSessionUseCase,
+    private val logger: AppLogger
 ) : ViewModel() {
 
     private val pairId: String = checkNotNull(savedStateHandle["pairId"])
 
     private val _uiState = MutableStateFlow<PairActiveUiState>(PairActiveUiState.Loading)
     val uiState: StateFlow<PairActiveUiState> = _uiState.asStateFlow()
+
+    private val _partnerNickname = MutableStateFlow<String?>(null)
+    val partnerNickname: StateFlow<String?> = _partnerNickname.asStateFlow()
 
     private var pairJob: Job? = null
 
@@ -58,7 +64,10 @@ class PairActiveViewModel @Inject constructor(
     private fun observePair() {
         pairJob = viewModelScope.launch {
             pairRepository.observePair(pairId)
-                .catch { /* ignore */ }
+                .catch { e ->
+                    logger.w(TAG, "observePair failed for %pairId", e)
+                    _uiState.value = PairActiveUiState.Error(R.string.error_unknown)
+                }
                 .collect { pair ->
                     when {
                         pair == null -> {
@@ -69,11 +78,16 @@ class PairActiveViewModel @Inject constructor(
                         }
                         else -> {
                             val currentUserId = userRepository.getCurrentUserId()
+                            val partnerId = if (pair.userId1 == currentUserId) pair.userId2 else pair.userId1
+                            if (partnerId != null && _partnerNickname.value == null) {
+                                _partnerNickname.value = userRepository.getUserNickname(partnerId)
+                            }
                             _uiState.value = PairActiveUiState.Content(
                                 pairId = pair.id,
                                 pairName = pair.name,
                                 isCreator = pair.userId1 == currentUserId,
-                                partnerId = if (pair.userId1 == currentUserId) pair.userId2 else pair.userId1
+                                partnerId = partnerId,
+                                partnerNickname = partnerNickname.value
                             )
                         }
                     }
@@ -109,10 +123,7 @@ class PairActiveViewModel @Inject constructor(
         val callerId = userRepository.getCurrentUserId() ?: return
         viewModelScope.launch {
             when (val result = endSessionUseCase(pairId, callerId)) {
-                is DomainResult.Success -> {
-                    // Сессию пары не чистим: статус пары живёт в Room.
-                    // Локального пета удалит PetAccessController (NoAccess → cleanup).
-                }
+                is DomainResult.Success -> { }
                 is DomainResult.Failure -> {
                     _uiState.value = PairActiveUiState.Error(result.error.toUiErrorStringRes())
                 }
@@ -124,10 +135,7 @@ class PairActiveViewModel @Inject constructor(
         val userId = userRepository.getCurrentUserId() ?: return
         viewModelScope.launch {
             when (val result = leaveSessionUseCase(pairId, userId)) {
-                is DomainResult.Success -> {
-                    // Сессию пары не чистим: статус пары живёт в Room.
-                    // Локального пета удалит PetAccessController (NoAccess → cleanup).
-                }
+                is DomainResult.Success -> { }
                 is DomainResult.Failure -> {
                     _uiState.value = PairActiveUiState.Error(result.error.toUiErrorStringRes())
                 }
@@ -138,4 +146,6 @@ class PairActiveViewModel @Inject constructor(
     override fun onCleared() {
         pairJob?.cancel()
     }
+
+    private companion object { const val TAG = "PairActiveVM" }
 }

@@ -3,15 +3,13 @@ package com.bobryanskiy.hvostiki.feature.auth.data
 import com.bobryanskiy.hvostiki.core.domain.error.UserError
 import com.bobryanskiy.hvostiki.core.domain.result.DomainResult
 import com.bobryanskiy.hvostiki.core.domain.result.UserResult
-import com.bobryanskiy.hvostiki.core.domain.util.Clock
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.bobryanskiy.hvostiki.feature.auth.domain.AuthRepository
-import com.bobryanskiy.hvostiki.feature.auth.data.remote.UserDto
+import com.bobryanskiy.hvostiki.feature.auth.domain.UserRepository
+import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.FirebaseAuthWeakPasswordException
-import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.tasks.await
 import javax.inject.Inject
@@ -20,14 +18,12 @@ import javax.inject.Singleton
 @Singleton
 class AuthRepositoryImpl @Inject constructor(
     private val auth: FirebaseAuth,
-    private val firestore: FirebaseFirestore,
-    private val clock: Clock,
+    private val userRepository: UserRepository,
     private val logger: AppLogger
 ) : AuthRepository {
 
     companion object {
         private const val TAG = "AuthRepository"
-        private const val USERS_COLLECTION = "users"
     }
 
     override fun getCurrentUserId(): String? = auth.currentUser?.uid
@@ -42,7 +38,7 @@ class AuthRepositoryImpl @Inject constructor(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        logger.w(TAG, "Sign in failed for $email", e)
+        logger.e(TAG, "Sign in failed", e)
         DomainResult.Failure(UserError.LoginError)
     }
 
@@ -51,20 +47,20 @@ class AuthRepositoryImpl @Inject constructor(
         val result = auth.createUserWithEmailAndPassword(cleanEmail, password).await()
         val uid = result.user?.uid ?: throw IllegalStateException("User created but uid is null")
 
-        createUserDocument(uid, cleanEmail)
+        userRepository.createUser(uid)
 
-        logger.d(TAG, "✅ User signed up and document created: $uid")
+        logger.d(TAG, "✅ User signed up: $uid")
         DomainResult.Success(Unit)
     } catch (e: CancellationException) {
         throw e
-    } catch (e: FirebaseAuthUserCollisionException) {
-        logger.w(TAG, "Sign up failed: email already exists: $email")
+    } catch (_: FirebaseAuthUserCollisionException) {
+        logger.w(TAG, "Sign up failed: email already exists")
         DomainResult.Failure(UserError.EmailAlreadyExists)
-    } catch (e: FirebaseAuthWeakPasswordException) {
-        logger.w(TAG, "Sign up failed: weak password for $email")
+    } catch (_: FirebaseAuthWeakPasswordException) {
+        logger.w(TAG, "Sign up failed: weak password")
         DomainResult.Failure(UserError.WeakPassword)
     } catch (e: Exception) {
-        logger.e(TAG, "Sign up failed for $email", e)
+        logger.e(TAG, "Sign up failed", e)
         DomainResult.Failure(UserError.Unknown)
     }
 
@@ -79,26 +75,26 @@ class AuthRepositoryImpl @Inject constructor(
         DomainResult.Failure(UserError.Unknown)
     }
 
-    /**
-     * Создаёт документ пользователя в Firestore.
-     *
-     * ⚠️ Важно: вызывается только после успешной регистрации в Firebase Auth.
-     * Без этого шага observeCurrentUser() вернёт null, ProfileScreen будет пустым.
-     *
-     * Используем merge() для идемпотентности — если документ уже существует,
-     * не перезаписываем существующие данные (например nickname).
-     */
-    private suspend fun createUserDocument(uid: String, email: String?) {
-        val userDto = UserDto(
-            uid = uid,
-            email = email,
-            nickname = null,
-            activePetId = null,
-            activePairId = null,
-            createdAt = clock.currentTimeMillis()
-        )
-        firestore.collection(USERS_COLLECTION).document(uid)
-            .set(userDto, SetOptions.merge())
-            .await()
+    override suspend fun reauthenticate(password: String): UserResult<Unit> = try {
+        val user = auth.currentUser ?: return DomainResult.Failure(UserError.NotAuthenticated)
+        val email = user.email ?: return DomainResult.Failure(UserError.NotAuthenticated)
+        user.reauthenticate(EmailAuthProvider.getCredential(email, password)).await()
+        DomainResult.Success(Unit)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        logger.e(TAG, "Reauth failed", e)
+        DomainResult.Failure(UserError.LoginError)
+    }
+
+    override suspend fun deleteAccount(): UserResult<Unit> = try {
+        val user = auth.currentUser ?: return DomainResult.Failure(UserError.NotAuthenticated)
+        user.delete().await()
+        DomainResult.Success(Unit)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        logger.e("AuthRepository", "Account delete failed", e)
+        DomainResult.Failure(UserError.Unknown)
     }
 }

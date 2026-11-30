@@ -3,12 +3,8 @@ package com.bobryanskiy.hvostiki.di
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.bobryanskiy.hvostiki.core.logging.impl.TimberAppLogger
 import com.bobryanskiy.hvostiki.core.string.ResourceStringProvider
-import com.bobryanskiy.hvostiki.feature.pair.data.local.PairDao
-import com.bobryanskiy.hvostiki.feature.pet.data.local.PetDao
-import com.bobryanskiy.hvostiki.feature.pair.data.local.LocalPairDataSource
-import com.bobryanskiy.hvostiki.feature.pet.data.local.LocalPetDataSource
-import com.bobryanskiy.hvostiki.feature.pair.data.local.RoomLocalPairDataSource
-import com.bobryanskiy.hvostiki.feature.pet.data.local.RoomLocalPetDataSource
+import com.bobryanskiy.hvostiki.feature.pet.data.local.PetLocalDataSource
+import com.bobryanskiy.hvostiki.feature.pet.data.local.RoomPetLocalDataSource
 import com.bobryanskiy.hvostiki.feature.auth.data.AuthRepositoryImpl
 import com.bobryanskiy.hvostiki.data.repository.BalanceConfigRepositoryImpl
 import com.bobryanskiy.hvostiki.data.repository.DataStoreSessionRepository
@@ -16,7 +12,6 @@ import com.bobryanskiy.hvostiki.data.repository.DataStoreSettingsRepository
 import com.bobryanskiy.hvostiki.feature.pair.data.PairRepositoryImpl
 import com.bobryanskiy.hvostiki.feature.pet.data.PetRepositoryImpl
 import com.bobryanskiy.hvostiki.feature.auth.data.UserRepositoryImpl
-import com.bobryanskiy.hvostiki.feature.pet.data.PetSyncManager
 import com.bobryanskiy.hvostiki.core.util.SystemClock
 import com.bobryanskiy.hvostiki.core.util.UuidIdGenerator
 import com.bobryanskiy.hvostiki.core.domain.provider.StringProvider
@@ -35,10 +30,8 @@ import com.bobryanskiy.hvostiki.feature.pet.data.remote.FirestorePetRemoteDataSo
 import com.bobryanskiy.hvostiki.feature.pet.data.remote.PetRemoteDataSource
 import dagger.Binds
 import dagger.Module
-import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
-import kotlinx.coroutines.CoroutineDispatcher
 import javax.inject.Singleton
 
 @Module
@@ -71,6 +64,8 @@ abstract class DataModule {
     abstract fun bindPetRemoteDataSource(impl: FirestorePetRemoteDataSource): PetRemoteDataSource
     @Binds @Singleton
     abstract fun bindPairRemoteDataSource(impl: FirestorePairRemoteDataSource): PairRemoteDataSource
+    @Binds @Singleton
+    abstract fun bindPetLocalDataSource(impl: RoomPetLocalDataSource): PetLocalDataSource
 
     // ─── Utility bindings ────────────────────────────────────────────
     @Binds @Singleton

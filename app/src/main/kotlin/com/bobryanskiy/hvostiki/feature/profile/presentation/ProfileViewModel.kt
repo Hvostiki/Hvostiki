@@ -8,6 +8,8 @@ import com.bobryanskiy.hvostiki.feature.auth.domain.AuthRepository
 import com.bobryanskiy.hvostiki.feature.pet.domain.PetRepository
 import com.bobryanskiy.hvostiki.core.domain.repository.SessionRepository
 import com.bobryanskiy.hvostiki.core.domain.result.DomainResult
+import com.bobryanskiy.hvostiki.feature.auth.domain.usecase.DeleteAccountUseCase
+import com.bobryanskiy.hvostiki.feature.auth.domain.usecase.LogoutUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,18 +27,44 @@ sealed class ProfileUiState {
     data class Error(@param:StringRes val messageResId: Int) : ProfileUiState()
 }
 
+sealed interface DeleteAccountUiState {
+    data object Idle : DeleteAccountUiState
+    data object InProgress : DeleteAccountUiState
+    data object Success : DeleteAccountUiState
+    data object Error : DeleteAccountUiState
+}
+
+
 @HiltViewModel
 class ProfileViewModel @Inject constructor(
     private val petRepository: PetRepository,
     private val authRepository: AuthRepository,
-    private val sessionRepository: SessionRepository
+    private val sessionRepository: SessionRepository,
+    private val logoutUseCase: LogoutUseCase,
+    private val deleteAccountUseCase: DeleteAccountUseCase
 ) : ViewModel() {
-
     private val _uiState = MutableStateFlow<ProfileUiState>(ProfileUiState.Loading)
     val uiState: StateFlow<ProfileUiState> = _uiState.asStateFlow()
 
+    private val _deleteAccountState = MutableStateFlow<DeleteAccountUiState>(DeleteAccountUiState.Idle)
+    val deleteAccountState: StateFlow<DeleteAccountUiState> = _deleteAccountState.asStateFlow()
+
     init {
         loadProfile()
+    }
+
+    fun deleteAccount(deletePassword: String) {
+        if (_deleteAccountState.value == DeleteAccountUiState.InProgress) return
+        viewModelScope.launch {
+            _deleteAccountState.value = DeleteAccountUiState.InProgress
+            val ok = deleteAccountUseCase(deletePassword)
+            _deleteAccountState.value =
+                if (ok) DeleteAccountUiState.Success else DeleteAccountUiState.Error
+        }
+    }
+
+    fun resetDeleteAccountState() {
+        _deleteAccountState.value = DeleteAccountUiState.Idle
     }
 
     fun loadProfile() {
@@ -64,10 +92,7 @@ class ProfileViewModel @Inject constructor(
 
     fun logout() {
         viewModelScope.launch {
-            if (authRepository.isLoggedIn()) {
-                authRepository.signOut()
-            }
-            sessionRepository.clearAllSessionData()
+            logoutUseCase()
         }
     }
 }

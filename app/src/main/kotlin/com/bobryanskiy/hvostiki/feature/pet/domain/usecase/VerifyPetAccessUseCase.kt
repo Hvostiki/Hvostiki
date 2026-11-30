@@ -31,9 +31,12 @@ class VerifyPetAccessUseCase @Inject constructor(
             is DomainResult.Failure -> AccessResult.Unknown
             is DomainResult.Success -> {
                 val pair = pairResult.data
-                if (pair != null && pair.status == PairStatus.ACTIVE &&
-                    (pair.userId1 == currentUserId || pair.userId2 == currentUserId)
-                ) AccessResult.CoOwner else AccessResult.NoAccess
+                when {
+                    pair == null -> AccessResult.NoAccess
+                    pair.userId1 == currentUserId -> AccessResult.CoOwner
+                    pair.status == PairStatus.ACTIVE && pair.userId2 == currentUserId -> AccessResult.CoOwner
+                    else -> AccessResult.NoAccess
+                }
             }
         }
     }

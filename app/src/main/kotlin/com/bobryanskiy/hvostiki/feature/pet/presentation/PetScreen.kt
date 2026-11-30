@@ -1,6 +1,9 @@
 package com.bobryanskiy.hvostiki.feature.pet.presentation
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,12 +12,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -36,7 +41,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -53,6 +57,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.ColorFilter
@@ -89,12 +94,12 @@ import com.bobryanskiy.hvostiki.core.domain.model.Pet
 import com.bobryanskiy.hvostiki.core.domain.model.PetAction
 import com.bobryanskiy.hvostiki.feature.pet.domain.usecase.MathTask
 import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PetScreen(
-    petId: String,
     onNavigateToCreatePair: (String) -> Unit,
     onNavigateToPairWaiting: (String) -> Unit,
     onNavigateToPairActive: (String) -> Unit,
@@ -103,6 +108,7 @@ fun PetScreen(
     onRenamePet: (String) -> Unit,
     viewModel: PetViewModel = hiltViewModel()
 ) {
+    val petId = viewModel.petId
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val pairState by viewModel.pairButtonState.collectAsStateWithLifecycle()
     val dialogState by viewModel.dialogState.collectAsStateWithLifecycle()
@@ -128,6 +134,12 @@ fun PetScreen(
 
     LaunchedEffect(viewModel) {
         viewModel.start()
+    }
+
+    LaunchedEffect(uiState) {
+        if (uiState is PetUiState.NotFound) {
+            onNavigateToMain()
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -220,7 +232,9 @@ fun PetScreen(
     ) { padding ->
         when (val state = uiState) {
             is PetUiState.Loading -> {
-                Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) {
+                Box(Modifier
+                    .fillMaxSize()
+                    .padding(padding), Alignment.Center) {
                     CircularProgressIndicator(
                         modifier = Modifier.semantics {
                             contentDescription = loadingPetDesc
@@ -246,7 +260,9 @@ fun PetScreen(
 
                 val deathMessage = stringResource(deathMessageResId, state.pet.profile.name)
 
-                Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) {
+                Box(Modifier
+                    .fillMaxSize()
+                    .padding(padding), Alignment.Center) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier.padding(24.dp)
@@ -272,6 +288,8 @@ fun PetScreen(
                     }
                 }
             }
+
+            PetUiState.NotFound -> { }
         }
     }
 
@@ -391,7 +409,9 @@ private fun PetContent(
     }
 
     BoxWithConstraints(
-        modifier = modifier.fillMaxSize().padding(16.dp),
+        modifier = modifier
+            .fillMaxSize()
+            .padding(16.dp),
         contentAlignment = Alignment.TopCenter
     ) {
         val screenHeight = maxHeight
@@ -428,10 +448,10 @@ private fun PetContent(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(spacing)
             ) {
-                StatCard(hungerText, pet.stats.hunger, "🍖")
-                StatCard(energyText, pet.stats.energy, "⚡")
-                StatCard(cleanlinessText, pet.stats.cleanliness, "✨")
-                StatCard(happinessText, pet.stats.happiness, "😄")
+                StatCard(hungerText, pet.stats.hunger, "🍖", resetKey = pet.id)
+                StatCard(energyText, pet.stats.energy, "⚡", resetKey = pet.id)
+                StatCard(cleanlinessText, pet.stats.cleanliness, "✨", resetKey = pet.id)
+                StatCard(happinessText, pet.stats.happiness, "😄", resetKey = pet.id)
             }
 
             Text(
@@ -533,10 +553,10 @@ private fun MathTaskDialog(
                     modifier = Modifier
                         .focusRequester(focusRequester)
                         .semantics {
-                        if (isError) {
-                            error(errorText)
-                        }
-                    },
+                            if (isError) {
+                                error(errorText)
+                            }
+                        },
                     isError = isError,
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(
@@ -594,7 +614,20 @@ private fun getActionText(action: PetAction): String = when (action) {
 }
 
 @Composable
-private fun StatCard(label: String, value: Int, icon: String) {
+private fun StatCard(label: String, value: Int, icon: String, resetKey: Any? = null) {
+    val target = value.coerceIn(0, 100) / 100f
+    val fraction = remember { Animatable(target) }
+
+    // смена питомца — мгновенный сброс, без перелёта из чужих значений
+    LaunchedEffect(resetKey) { fraction.snapTo(target) }
+    // действие с питомцем — плавная анимация
+    LaunchedEffect(value) { fraction.animateTo(target, animationSpec = tween(durationMillis = 250)) }
+
+    val barColor = when {
+        value > 60 -> MaterialTheme.colorScheme.primary
+        value > 30 -> MaterialTheme.colorScheme.tertiary
+        else -> MaterialTheme.colorScheme.error
+    }
     val cardDescription = "$label: $value%"
 
     Card(
@@ -604,11 +637,9 @@ private fun StatCard(label: String, value: Int, icon: String) {
             .semantics(mergeDescendants = true) {
                 contentDescription = cardDescription
                 progressBarRangeInfo = ProgressBarRangeInfo(
-                    current = value / 100f,
-                    range = 0f..1f,
-                    steps = 100
+                    current = value.coerceIn(0, 100).toFloat(),
+                    range = 0f..100f
                 )
-                liveRegion = LiveRegionMode.Polite
             }
     ) {
         Row(
@@ -623,19 +654,26 @@ private fun StatCard(label: String, value: Int, icon: String) {
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(label, style = MaterialTheme.typography.labelMedium)
-                LinearProgressIndicator(
-                    progress = { value / 100f },
-                    modifier = Modifier.fillMaxWidth(),
-                    color = when {
-                        value > 60 -> MaterialTheme.colorScheme.primary
-                        value > 30 -> MaterialTheme.colorScheme.tertiary
-                        else -> MaterialTheme.colorScheme.error
-                    }
-                )
+                Spacer(Modifier.height(6.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .fillMaxWidth(fraction.value)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(barColor)
+                    )
+                }
             }
             Spacer(Modifier.width(12.dp))
             Text(
-                "$value%",
+                "${(fraction.value * 100).roundToInt()}%",
                 fontWeight = FontWeight.Bold,
                 style = MaterialTheme.typography.bodyLarge
             )

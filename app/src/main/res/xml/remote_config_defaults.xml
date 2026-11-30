@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <defaultsMap>
-    <entry><key>seconds_per_hunger_point</key><value>1</value></entry>
-    <entry><key>seconds_per_energy_point</key><value>120</value></entry>
-    <entry><key>seconds_per_cleanliness_point</key><value>60</value></entry>
-    <entry><key>seconds_per_happiness_point</key><value>60</value></entry>
+    <entry><key>seconds_per_hunger_point</key><value>900</value></entry>
+    <entry><key>seconds_per_energy_point</key><value>1200</value></entry>
+    <entry><key>seconds_per_cleanliness_point</key><value>1800</value></entry>
+    <entry><key>seconds_per_happiness_point</key><value>1500</value></entry>
 
     <entry><key>initial_stat_value</key><value>80</value></entry>
 

@@ -11,8 +11,8 @@ data class PetPair(
     val status: PairStatus,
     val inviteKey: InviteKey?,
     val pendingRequest: PendingRequest?,
-    val createdAt: Long?,
-    val updatedAt: Long?,
+    val createdAt: Long,
+    val updatedAt: Long,
     val endedAt: Long?
 ) {
     val isActive: Boolean

@@ -7,6 +7,7 @@ import com.bobryanskiy.hvostiki.feature.auth.domain.UserRepository
 import com.bobryanskiy.hvostiki.feature.pair.domain.usecase.EndSessionUseCase
 import com.bobryanskiy.hvostiki.feature.pet.domain.PetRepository
 import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Обрабатывает смерть пета: завершает пару и чистит все связанные сессии.
@@ -36,8 +37,13 @@ class HandlePetDeathUseCase @Inject constructor(
             when (val result = endSessionUseCase(pairId, userId)) {
                 is DomainResult.Success -> {
                     logger.d(TAG, "✅ Pair $pairId marked as ENDED")
-                    runCatching { petRepository.updatePairId(pet.id, null) }
-                    runCatching { userRepository.updateUserSession(userId, pet.id, null) }
+                    try { petRepository.updatePairId(petId = pet.id, pairId = null) }
+                    catch (e: CancellationException) { throw e }
+                    catch (e: Exception) { logger.w(TAG, "Failed to clear pairId", e) }
+
+                    try { userRepository.updateUserSession(uid = userId, petId = pet.id, pairId = null) }
+                    catch (e: CancellationException) { throw e }
+                    catch (e: Exception) { logger.w(TAG, "Failed to update user session", e) }
                 }
                 is DomainResult.Failure -> {
                     logger.e(TAG, "⚠️ Failed to end pair after pet death: ${result.error}")

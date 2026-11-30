@@ -14,6 +14,7 @@ import com.bobryanskiy.hvostiki.feature.auth.domain.usecase.LinkAccountResult
 import com.bobryanskiy.hvostiki.feature.auth.domain.usecase.LinkAccountUseCase
 import com.bobryanskiy.hvostiki.core.domain.error.toUiErrorStringRes
 import com.bobryanskiy.hvostiki.core.util.ValidationUtils
+import com.bobryanskiy.hvostiki.feature.pet.work.SyncScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,7 +25,7 @@ import javax.inject.Inject
 sealed class AuthUiState {
     data object Idle : AuthUiState()
     data object Loading : AuthUiState()
-    data object Success : AuthUiState()
+    data class Success(val activePetId: String?, val pendingPairId: String?) : AuthUiState()
     data class Error(val messageResId: Int) : AuthUiState()
     data class Conflict(
         val localPet: Pet,
@@ -38,6 +39,7 @@ class AuthViewModel @Inject constructor(
     private val linkAccountUseCase: LinkAccountUseCase,
     private val sessionRepository: SessionRepository,
     private val petRepository: PetRepository,
+    private val syncScheduler: SyncScheduler,
     private val logger: AppLogger
 ) : ViewModel() {
 
@@ -51,6 +53,9 @@ class AuthViewModel @Inject constructor(
         private const val TAG = "AuthVM"
     }
 
+    private suspend fun successState(): AuthUiState.Success =
+        AuthUiState.Success(sessionRepository.getActivePetId(), sessionRepository.getPendingPairId())
+
     private fun executeAuthAction(authOperation: suspend () -> UserResult<Unit>) {
         _uiState.value = AuthUiState.Loading
         viewModelScope.launch {
@@ -61,7 +66,8 @@ class AuthViewModel @Inject constructor(
                             when (val data = linkResult.data) {
                                 is LinkAccountResult.Success -> {
                                     logger.d(TAG, "Account linked successfully")
-                                    _uiState.value = AuthUiState.Success
+                                    syncScheduler.scheduleImmediateSync()
+                                    _uiState.value = successState()
                                 }
                                 is LinkAccountResult.Conflict -> {
                                     logger.w(TAG, "Link conflict detected")
@@ -75,7 +81,7 @@ class AuthViewModel @Inject constructor(
                         }
                         is DomainResult.Failure -> {
                             logger.w(TAG, "Link failed: ${linkResult.error}")
-                            _uiState.value = AuthUiState.Success
+                            _uiState.value = successState()
                         }
                     }
                 }
@@ -90,11 +96,16 @@ class AuthViewModel @Inject constructor(
         val conflict = _linkConflict.value ?: return
         viewModelScope.launch {
             val winner = if (chooseLocal) conflict.first else conflict.second
+            val loser = if (chooseLocal) conflict.second else conflict.first
+            if (chooseLocal) {
+                petRepository.deletePet(loser.id)
+            } else {
+                petRepository.deletePetLocal(loser.id)
+            }
             petRepository.savePet(winner)
             sessionRepository.saveActivePetId(winner.id)
             _linkConflict.value = null
-
-            _uiState.value = AuthUiState.Success
+            _uiState.value = successState()
         }
     }
 

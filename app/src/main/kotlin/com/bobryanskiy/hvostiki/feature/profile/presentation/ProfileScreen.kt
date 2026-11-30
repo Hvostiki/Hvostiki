@@ -1,5 +1,10 @@
 package com.bobryanskiy.hvostiki.feature.profile.presentation
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,12 +17,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
@@ -25,22 +34,26 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -48,14 +61,19 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bobryanskiy.hvostiki.R
 import com.bobryanskiy.hvostiki.core.domain.model.Pet
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileScreen(
     onNavigateBack: () -> Unit,
@@ -74,6 +92,35 @@ fun ProfileScreen(
     val logoutMessage = stringResource(R.string.confirm_logout_message)
     val confirmLogoutText = stringResource(R.string.btn_confirm_logout)
     val cancelText = stringResource(R.string.cancel)
+
+    var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
+    val deleteState by viewModel.deleteAccountState.collectAsStateWithLifecycle()
+    val deletePasswordState = rememberTextFieldState()
+
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var notificationsBlocked by remember { mutableStateOf(false) }
+    DisposableEffect(lifecycleOwner) {
+        val check = {
+            notificationsBlocked = Build.VERSION.SDK_INT >= 33 &&
+                    ContextCompat.checkSelfPermission(
+                        context, Manifest.permission.POST_NOTIFICATIONS
+                    ) != PackageManager.PERMISSION_GRANTED
+        }
+        check()
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) check()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val onOpenNotificationSettings = {
+        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+    }
 
     Scaffold(
         topBar = {
@@ -111,10 +158,14 @@ fun ProfileScreen(
                     email = state.email,
                     isGuest = state.isGuest,
                     pet = state.activePet,
+                    notificationsBlocked = notificationsBlocked,
+                    onRequestDeleteAccount = { showDeleteConfirm = true },
+                    deleteInProgress = deleteState == DeleteAccountUiState.InProgress,
                     onRequestLogout = { showLogoutDialog = true },
                     onRequestLogin = onNavigateToLogin,
                     onNavigateToSettings = onNavigateToSettings,
-                    onNavigateToEditNickname = onNavigateToEditNickname
+                    onNavigateToEditNickname = onNavigateToEditNickname,
+                    onOpenNotificationSettings = onOpenNotificationSettings
                 )
             }
             is ProfileUiState.Error -> {
@@ -159,6 +210,63 @@ fun ProfileScreen(
             }
         )
     }
+
+    if (showDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirm = false },
+            title = { Text(stringResource(R.string.confirm_delete_account_title)) },
+            text = {
+                Column {
+                    Text(stringResource(R.string.confirm_delete_account_message))
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedSecureTextField(
+                        state = deletePasswordState,
+                        label = { Text(stringResource(R.string.password)) },
+                        textObfuscationMode = TextObfuscationMode.Hidden,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Password,
+                            imeAction = ImeAction.Done
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = deletePasswordState.text.isNotBlank()
+                            && deleteState != DeleteAccountUiState.InProgress,
+                    onClick = {
+                        showDeleteConfirm = false
+                        viewModel.deleteAccount(deletePasswordState.text.toString())
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error
+                    )
+                ) { Text(stringResource(R.string.btn_confirm_delete_account)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirm = false }) { Text(cancelText) }
+            }
+        )
+    }
+
+    if (deleteState == DeleteAccountUiState.Error) {
+        AlertDialog(
+            onDismissRequest = { viewModel.resetDeleteAccountState() },
+            title = { Text(stringResource(R.string.delete_account_error_title)) },
+            text = { Text(stringResource(R.string.delete_account_error_message)) },
+            confirmButton = {
+                TextButton(onClick = { viewModel.resetDeleteAccountState() }) { Text(cancelText) }
+            }
+        )
+    }
+
+    LaunchedEffect(deleteState) {
+        if (deleteState == DeleteAccountUiState.Success) {
+            viewModel.resetDeleteAccountState()
+            onNavigateToLogin()
+        }
+    }
 }
 
 @Composable
@@ -167,10 +275,14 @@ private fun ProfileContent(
     email: String?,
     isGuest: Boolean,
     pet: Pet?,
+    notificationsBlocked: Boolean,
+    onRequestDeleteAccount: () -> Unit,
+    deleteInProgress: Boolean,
     onRequestLogout: () -> Unit,
     onRequestLogin: () -> Unit,
     onNavigateToSettings: () -> Unit,
-    onNavigateToEditNickname: () -> Unit
+    onNavigateToEditNickname: () -> Unit,
+    onOpenNotificationSettings: () -> Unit
 ) {
     val ownerLabel = stringResource(R.string.profile_owner_label)
     val guestUser = stringResource(R.string.guest_user)
@@ -310,6 +422,17 @@ private fun ProfileContent(
             }
         }
 
+        if (notificationsBlocked) {
+            OutlinedButton(
+                onClick = onOpenNotificationSettings,
+                modifier = Modifier.fillMaxWidth().semantics { role = Role.Button }
+            ) {
+                Icon(Icons.Default.NotificationsOff, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.notifications_enable_btn))
+            }
+        }
+
         OutlinedButton(
             onClick = onNavigateToSettings,
             modifier = Modifier
@@ -348,6 +471,19 @@ private fun ProfileContent(
                 Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text(logoutText)
+            }
+
+            OutlinedButton(
+                onClick = onRequestDeleteAccount,
+                enabled = !deleteInProgress,
+                modifier = Modifier.fillMaxWidth().semantics { role = Role.Button },
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = MaterialTheme.colorScheme.error
+                )
+            ) {
+                Icon(Icons.Default.Warning, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.btn_delete_account))
             }
         }
     }
