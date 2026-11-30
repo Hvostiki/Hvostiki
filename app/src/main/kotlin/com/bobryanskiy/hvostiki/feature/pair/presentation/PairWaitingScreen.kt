@@ -35,10 +35,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.toClipEntry
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -57,6 +59,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bobryanskiy.hvostiki.R
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -71,6 +74,7 @@ fun PairWaitingScreen(
     val clipboard = LocalClipboard.current
     var currentTime by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val nicknames by viewModel.nicknames.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
 
     val titleText = stringResource(R.string.waiting_partner_title)
     val backDesc = stringResource(R.string.back)
@@ -121,8 +125,11 @@ fun PairWaitingScreen(
                         state = state,
                         currentTime = currentTime,
                         onCopyCode = {
-                            val clip = ClipData.newPlainText("InviteCode", state.inviteCode)
-                            clipboard.nativeClipboard.primaryClip = clip
+                            scope.launch {
+                                clipboard.setClipEntry(
+                                    ClipData.newPlainText("InviteCode", state.inviteCode).toClipEntry()
+                                )
+                            }
                         },
                         onRegenerateCode = viewModel::regenerateInviteCode,
                         onAccept = viewModel::acceptRequest,
