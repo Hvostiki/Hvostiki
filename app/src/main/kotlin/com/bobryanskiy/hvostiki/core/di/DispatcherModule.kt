@@ -1,4 +1,4 @@
-package com.bobryanskiy.hvostiki.di
+package com.bobryanskiy.hvostiki.core.di
 
 import dagger.Module
 import dagger.Provides

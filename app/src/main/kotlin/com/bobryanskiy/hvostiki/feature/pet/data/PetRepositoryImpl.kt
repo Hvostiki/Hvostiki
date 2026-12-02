@@ -12,7 +12,7 @@ import com.bobryanskiy.hvostiki.core.domain.util.Clock
 import com.bobryanskiy.hvostiki.core.domain.util.NameLimits
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.bobryanskiy.hvostiki.core.notification.NotificationHelper
-import com.bobryanskiy.hvostiki.di.IoDispatcher
+import com.bobryanskiy.hvostiki.core.di.IoDispatcher
 import com.bobryanskiy.hvostiki.feature.auth.domain.AuthRepository
 import com.bobryanskiy.hvostiki.feature.pet.domain.PetRepository
 import com.bobryanskiy.hvostiki.feature.pet.data.local.PetLocalDataSource

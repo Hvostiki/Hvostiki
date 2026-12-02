@@ -4,7 +4,7 @@ import com.bobryanskiy.hvostiki.core.domain.error.SyncError
 import com.bobryanskiy.hvostiki.core.domain.model.SyncStatus
 import com.bobryanskiy.hvostiki.core.domain.result.DomainResult
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
-import com.bobryanskiy.hvostiki.di.IoDispatcher
+import com.bobryanskiy.hvostiki.core.di.IoDispatcher
 import com.bobryanskiy.hvostiki.feature.auth.domain.AuthRepository
 import com.bobryanskiy.hvostiki.feature.pet.data.local.PetLocalDataSource
 import com.bobryanskiy.hvostiki.feature.pet.data.local.PetEntity

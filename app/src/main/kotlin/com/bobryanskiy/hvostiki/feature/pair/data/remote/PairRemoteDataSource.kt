@@ -9,8 +9,6 @@ interface PairRemoteDataSource {
     suspend fun getPairsByUserId2(uid: String): List<Pair<String, PairDto>>
     suspend fun getPairsByPendingGuest(uid: String): List<Pair<String, PairDto>>
     suspend fun upsertPair(pairId: String, dto: PairDto)
-    suspend fun updatePairStatus(pairId: String, status: String, updatedAt: Long)
-    suspend fun updatePairUserId2(pairId: String, userId2: String?, updatedAt: Long)
     suspend fun deletePair(pairId: String)
     suspend fun findPairByInviteKey(inviteKey: String): Pair<String, PairDto>?
     suspend fun requestJoin(pairId: String, guestId: String)

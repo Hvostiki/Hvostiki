@@ -3,6 +3,7 @@ package com.bobryanskiy.hvostiki
 import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
+import com.bobryanskiy.hvostiki.core.logging.impl.CrashlyticsTree
 import com.bobryanskiy.hvostiki.data.sync.UserSessionCloudSync
 import com.bobryanskiy.hvostiki.feature.pet.work.SyncScheduler
 import dagger.hilt.android.HiltAndroidApp
@@ -36,6 +37,8 @@ class HvostikiApp : Application(), Configuration.Provider {
         // 1. Логирование
         if (BuildConfig.DEBUG) {
             Timber.plant(Timber.DebugTree())
+        } else {
+            Timber.plant(CrashlyticsTree())
         }
 
         // 3. Планируем периодическую синхронизацию

@@ -90,18 +90,6 @@ class FirestorePairRemoteDataSource @Inject constructor(
         db.collection("pairs").document(pairId).set(dto).await()
     }
 
-    override suspend fun updatePairStatus(pairId: String, status: String, updatedAt: Long) {
-        db.collection("pairs").document(pairId).update(
-            mapOf(PairKeys.STATUS to status, PairKeys.UPDATED_AT to updatedAt)
-        ).await()
-    }
-
-    override suspend fun updatePairUserId2(pairId: String, userId2: String?, updatedAt: Long) {
-        db.collection("pairs").document(pairId).update(
-            mapOf(PairKeys.USER_ID_2 to userId2, PairKeys.UPDATED_AT to updatedAt)
-        ).await()
-    }
-
     override suspend fun deletePair(pairId: String) {
         db.collection("pairs").document(pairId).delete().await()
     }
