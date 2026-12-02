@@ -10,7 +10,7 @@ import com.bobryanskiy.hvostiki.core.domain.model.PetAction
 import com.bobryanskiy.hvostiki.core.domain.repository.SessionRepository
 import com.bobryanskiy.hvostiki.core.domain.result.DomainResult
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
-import com.bobryanskiy.hvostiki.di.IoDispatcher
+import com.bobryanskiy.hvostiki.core.di.IoDispatcher
 import com.bobryanskiy.hvostiki.feature.pet.domain.usecase.MathTask
 import com.bobryanskiy.hvostiki.feature.pet.domain.usecase.MathTaskGeneratorUseCase
 import com.bobryanskiy.hvostiki.feature.pet.presentation.delegate.PetActionDelegate

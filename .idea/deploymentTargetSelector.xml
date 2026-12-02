@@ -3,11 +3,11 @@
   <component name="deploymentTargetSelector">
     <selectionStates>
       <SelectionState runConfigName="app">
-        <option name="selectionMode" value="DROPDOWN" />
-        <DropdownSelection timestamp="2026-06-03T21:26:35.874026800Z">
+        <option name="selectionMode" value="DIALOG" />
+        <DropdownSelection timestamp="2026-11-30T02:14:00.311907700Z">
           <Target type="DEFAULT_BOOT">
             <handle>
-              <DeviceId pluginId="LocalEmulator" identifier="path=C:\Users\cyxov\.android\avd\Pixel_8.avd" />
+              <DeviceId pluginId="Wireless" identifier="serviceName=adb-I7SWOF4XAYHER4MJ-WSWan7" />
             </handle>
           </Target>
         </DropdownSelection>
@@ -15,19 +15,19 @@
           <targets>
             <Target type="DEFAULT_BOOT">
               <handle>
-                <DeviceId pluginId="LocalEmulator" identifier="path=C:\Users\cyxov\.android\avd\Pixel_4.avd" />
+                <DeviceId pluginId="LocalEmulator" identifier="path=D:\Android\avd\Pixel_10.avd" />
               </handle>
             </Target>
             <Target type="DEFAULT_BOOT">
               <handle>
-                <DeviceId pluginId="LocalEmulator" identifier="path=C:\Users\cyxov\.android\avd\Pixel_8.avd" />
+                <DeviceId pluginId="LocalEmulator" identifier="path=D:\Android\avd\Pixel_4.avd" />
               </handle>
             </Target>
           </targets>
         </DialogSelection>
       </SelectionState>
       <SelectionState runConfigName="release">
-        <option name="selectionMode" value="DIALOG" />
+        <option name="selectionMode" value="DROPDOWN" />
         <DropdownSelection timestamp="2026-05-22T15:13:09.449736500Z">
           <Target type="DEFAULT_BOOT">
             <handle>

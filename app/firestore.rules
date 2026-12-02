@@ -1,0 +1,267 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    function isValidName(name, minLen, maxLen) {
+      return name is string
+        && name.size() >= minLen
+        && name.size() <= maxLen
+        && !name.matches('.*[\\x00-\\x1F\\x7F<>{}\\[\\]\\\\`].*');
+    }
+    function isValidPetName(name) { return isValidName(name, 2, 20); }
+    function isValidPairName(name) { return isValidName(name, 2, 30); }
+    function isValidLifeState(state, stats) {
+      if (state.life_status == 'NORMAL') {
+        return !('death_cause' in state) || state.death_cause == null;
+      }
+      if (state.life_status != 'DEAD') { return false; }
+      if (!('death_cause' in state) || state.death_cause == null) { return false; }
+      if (state.death_cause == 'HUNGER') { return stats.hunger == 0; }
+      if (state.death_cause == 'EXHAUSTION') { return stats.energy == 0; }
+      if (state.death_cause == 'DISEASE') { return stats.cleanliness == 0; }
+      if (state.death_cause == 'ESCAPED') { return stats.happiness == 0; }
+      return false;
+    }
+    function isValidLifeState(state) {
+      return state.life_status in ['NORMAL', 'DEAD']
+        && (!('death_cause' in state)
+          || state.death_cause == null
+          || state.death_cause in ['HUNGER', 'EXHAUSTION', 'DISEASE', 'ESCAPED']);
+    }
+    function isValidInviteKey(key) {
+      return key != null
+        && key.code is string
+        && key.code.size() >= 6 && key.code.size() <= 10
+        && key.code.matches('^[A-Z0-9]+$')
+        && key.expires_at is int
+        && key.expires_at > request.time.toMillis();
+    }
+    function isValidPendingRequest(req) {
+      return req != null
+        && req.guest_id is string && req.guest_id.size() > 0
+        && (req.requested_at is int || req.requested_at is timestamp);
+    }
+    function isPairMemberAndActive(pairId, userId) {
+      return get(/databases/$(database)/documents/pairs/$(pairId)).data.status == 'ACTIVE'
+        && (get(/databases/$(database)/documents/pairs/$(pairId)).data.user_id_1 == userId
+          || get(/databases/$(database)/documents/pairs/$(pairId)).data.user_id_2 == userId);
+    }
+
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow get: if isAuthenticated();
+      allow create: if isAuthenticated() && request.auth.uid == userId;
+      allow update: if isAuthenticated() && request.auth.uid == userId;
+      allow delete: if isAuthenticated() && request.auth.uid == userId;
+    }
+
+    match /pets/{petId} {
+      function isPetOwner() {
+        return isAuthenticated()
+          && resource.data.profile.owner_user_id == request.auth.uid;
+      }
+      function isCoOwner() {
+        return isAuthenticated()
+          && resource.data.profile.current_pair_id != null
+          && isPairMemberAndActive(resource.data.profile.current_pair_id, request.auth.uid);
+      }
+      function profileImmutableOk() {
+        return request.resource.data.profile.owner_user_id == resource.data.profile.owner_user_id
+          && request.resource.data.profile.created_at == resource.data.profile.created_at;
+      }
+      function noResurrect() {
+        return !(resource.data.life_state.life_status == 'DEAD'
+          && request.resource.data.life_state.life_status == 'NORMAL');
+      }
+
+      allow read, list: if isPetOwner() || isCoOwner();
+
+      allow create: if isAuthenticated()
+        && request.resource.data.profile.owner_user_id == request.auth.uid
+        && isValidPetName(request.resource.data.profile.name)
+        && isValidStats(request.resource.data.stats)
+        && isValidLifeState(request.resource.data.life_state, request.resource.data.stats)
+        && request.resource.data.life_state.life_status == 'NORMAL';
+
+      allow update: if isAuthenticated() && (
+        (isPetOwner()
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['profile', 'stats', 'life_state'])
+          && request.resource.data.profile.diff(resource.data.profile).affectedKeys()
+               .hasOnly(['name', 'current_pair_id'])
+          && profileImmutableOk()
+          && isValidPetName(request.resource.data.profile.name)
+          && isValidStats(request.resource.data.stats)
+          && isValidLifeState(request.resource.data.life_state, request.resource.data.stats)
+          && noResurrect())
+        ||
+        (isCoOwner()
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['profile', 'stats', 'life_state'])
+          && request.resource.data.profile.diff(resource.data.profile).affectedKeys()
+               .hasOnly(['name'])
+          && profileImmutableOk()
+          && request.resource.data.profile.current_pair_id == resource.data.profile.current_pair_id
+          && isValidPetName(request.resource.data.profile.name)
+          && isValidStats(request.resource.data.stats)
+          && isValidLifeState(request.resource.data.life_state, request.resource.data.stats)
+          && noResurrect())
+      );
+
+      allow delete: if isPetOwner();
+    }
+
+    match /pairs/{pairId} {
+      function isHost() {
+        return isAuthenticated() && resource.data.user_id_1 == request.auth.uid;
+      }
+      function isGuest() {
+        return isAuthenticated()
+          && ('user_id_2' in resource.data)
+          && resource.data.user_id_2 == request.auth.uid;
+      }
+      function isMember() { return isHost() || isGuest(); }
+      function isPendingGuest() {
+        return isAuthenticated()
+          && ('pending_request' in resource.data)
+          && resource.data.pending_request != null
+          && resource.data.pending_request.guest_id == request.auth.uid;
+      }
+      function hasValidInviteKey() {
+        return resource.data.status == 'PENDING'
+          && ('invite_key' in resource.data)
+          && resource.data.invite_key != null;
+      }
+      function noUser2() {
+        return !('user_id_2' in resource.data) || resource.data.user_id_2 == null;
+      }
+      function reqNoUser2() {
+        return !('user_id_2' in request.resource.data) || request.resource.data.user_id_2 == null;
+      }
+      function reqNoInvite() {
+        return !('invite_key' in request.resource.data) || request.resource.data.invite_key == null;
+      }
+      function reqNoPending() {
+        return !('pending_request' in request.resource.data) || request.resource.data.pending_request == null;
+      }
+
+      allow read, list: if isMember()
+        || isPendingGuest()
+        || (isAuthenticated() && hasValidInviteKey());
+
+      allow create: if isAuthenticated()
+        && request.resource.data.user_id_1 == request.auth.uid
+        && request.resource.data.user_id_2 == null
+        && request.resource.data.status == 'PENDING'
+        && isValidPairName(request.resource.data.name)
+        && request.resource.data.current_pet_id is string
+        && isValidInviteKey(request.resource.data.invite_key)
+        && request.resource.data.pending_request == null;
+
+      allow update: if isAuthenticated() && (
+        (isHost()
+          && resource.data.status == 'PENDING'
+          && request.resource.data.status == 'PENDING'
+          && reqNoUser2()
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['invite_key', 'updated_at'])
+          && isValidInviteKey(request.resource.data.invite_key))
+        ||
+        (isHost()
+          && resource.data.status in ['PENDING', 'ACTIVE']
+          && request.resource.data.status == 'ENDED'
+          && request.resource.data.ended_at is timestamp
+          && request.resource.data.user_id_1 == resource.data.user_id_1
+          && reqNoInvite()
+          && reqNoPending()
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['status', 'ended_at', 'invite_key', 'pending_request', 'updated_at']))
+        ||
+        (isHost()
+          && resource.data.status == 'ACTIVE'
+          && request.resource.data.status == 'PENDING'
+          && request.resource.data.user_id_1 == resource.data.user_id_1
+          && reqNoUser2()
+          && reqNoPending()
+          && isValidInviteKey(request.resource.data.invite_key)
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['status', 'user_id_2', 'pending_request', 'invite_key', 'updated_at']))
+        ||
+        (isGuest()
+          && resource.data.status == 'ACTIVE'
+          && request.resource.data.status == 'PENDING'
+          && reqNoUser2()
+          && reqNoInvite()
+          && reqNoPending()
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['status', 'user_id_2', 'invite_key', 'pending_request', 'updated_at']))
+        ||
+        (isPendingGuest()
+          && resource.data.status == 'PENDING'
+          && request.resource.data.status == 'PENDING'
+          && reqNoPending()
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['pending_request', 'updated_at']))
+        ||
+        (!isMember()
+          && resource.data.status == 'PENDING'
+          && noUser2()
+          && request.resource.data.status == 'PENDING'
+          && isValidPendingRequest(request.resource.data.pending_request)
+          && request.resource.data.pending_request.guest_id == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['pending_request', 'updated_at']))
+        ||
+        (isHost()
+          && resource.data.status == 'PENDING'
+          && ('pending_request' in resource.data)
+          && resource.data.pending_request != null
+          && request.resource.data.status == 'PENDING'
+          && reqNoPending()
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['pending_request', 'updated_at']))
+        ||
+        (isHost()
+          && resource.data.status == 'PENDING'
+          && ('pending_request' in resource.data)
+          && resource.data.pending_request != null
+          && request.resource.data.status == 'ACTIVE'
+          && request.resource.data.user_id_2 == resource.data.pending_request.guest_id
+          && reqNoPending()
+          && reqNoInvite()
+          && request.resource.data.user_id_1 == resource.data.user_id_1
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['status', 'user_id_2', 'pending_request', 'invite_key', 'updated_at']))
+        ||
+        (isMember()
+          && resource.data.status in ['PENDING', 'ACTIVE']
+          && request.resource.data.status == resource.data.status
+          && request.resource.data.user_id_1 == resource.data.user_id_1
+          && isValidPairName(request.resource.data.name)
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['name', 'updated_at']))
+        ||
+        (isHost()
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['user_id_2', 'updated_at'])
+          && (reqNoUser2()
+            || (('pending_request' in resource.data)
+              && resource.data.pending_request != null
+              && request.resource.data.user_id_2 == resource.data.pending_request.guest_id)))
+        ||
+        (isHost()
+          && resource.data.status in ['PENDING', 'ACTIVE']
+          && request.resource.data.status in ['PENDING', 'ENDED']
+          && request.resource.data.user_id_1 == resource.data.user_id_1
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['status', 'updated_at']))
+      );
+
+      allow delete: if isHost() && resource.data.status in ['PENDING', 'ENDED'];
+    }
+  }
+}

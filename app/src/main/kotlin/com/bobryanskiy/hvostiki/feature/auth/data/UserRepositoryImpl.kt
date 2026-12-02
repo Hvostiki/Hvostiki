@@ -6,7 +6,7 @@ import com.bobryanskiy.hvostiki.core.domain.result.DomainResult
 import com.bobryanskiy.hvostiki.core.domain.result.UserResult
 import com.bobryanskiy.hvostiki.core.domain.util.Clock
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
-import com.bobryanskiy.hvostiki.di.IoDispatcher
+import com.bobryanskiy.hvostiki.core.di.IoDispatcher
 import com.bobryanskiy.hvostiki.feature.auth.domain.UserRepository
 import com.bobryanskiy.hvostiki.feature.auth.data.mapper.toDomain
 import com.bobryanskiy.hvostiki.feature.auth.data.remote.UserDto
@@ -72,13 +72,9 @@ class UserRepositoryImpl @Inject constructor(
      * (например если документ был создан другим процессом).
      */
     override suspend fun createUser(uid: String) {
-        val userDto = UserDto(
-            uid = uid,
-            createdAt = clock.currentTimeMillis()
-        )
-        firestore.collection(USERS_COLLECTION).document(uid)
-            .set(userDto, SetOptions.merge())
-            .await()
+        val ref = firestore.collection(USERS_COLLECTION).document(uid)
+        if (ref.get().await().exists()) return
+        ref.set(UserDto(uid = uid, createdAt = clock.currentTimeMillis())).await()
         logger.d(TAG, "✅ User $uid created/updated")
     }
 
@@ -125,8 +121,7 @@ class UserRepositoryImpl @Inject constructor(
         firestore.collection(USERS_COLLECTION).document(uid)
             .update(
                 mapOf(
-                    "nickname" to nickname,
-                    "updated_at" to clock.currentTimeMillis()
+                    "nickname" to nickname
                 )
             )
             .await()
@@ -149,7 +144,7 @@ class UserRepositoryImpl @Inject constructor(
         null
     }
 
-    override suspend fun deleteOwnDoc(uid: String): UserResult<Unit> = try {
+    override suspend fun deleteProfile(uid: String): UserResult<Unit> = try {
         firestore.collection(USERS_COLLECTION).document(uid).delete().await()
         logger.d(TAG, "🗑️ User doc deleted: $uid")
         DomainResult.Success(Unit)

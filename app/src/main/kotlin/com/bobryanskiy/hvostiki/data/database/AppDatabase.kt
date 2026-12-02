@@ -13,6 +13,5 @@ import com.bobryanskiy.hvostiki.feature.pet.data.local.PetEntity
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
-
     abstract fun petDao(): PetDao
 }

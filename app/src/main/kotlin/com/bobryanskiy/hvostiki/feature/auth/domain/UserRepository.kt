@@ -12,5 +12,5 @@ interface UserRepository {
     fun observeUser(uid: String): Flow<User?>
     suspend fun updateNickname(uid: String, nickname: String): UserResult<Unit>
     suspend fun getUserNickname(uid: String): String?
-    suspend fun deleteOwnDoc(uid: String): UserResult<Unit>
+    suspend fun deleteProfile(uid: String): UserResult<Unit>
 }

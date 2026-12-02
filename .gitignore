@@ -59,3 +59,5 @@ proguard/
 Thumbs.db
 
 app/google-services.json
+keystore.properties
+*.jks

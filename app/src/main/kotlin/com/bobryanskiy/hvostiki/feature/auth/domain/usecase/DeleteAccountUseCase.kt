@@ -50,7 +50,7 @@ class DeleteAccountUseCase @Inject constructor(
 
         // 5. users-док
         localTeardownUseCase()
-        userRepository.deleteOwnDoc(uid)
+        userRepository.deleteProfile(uid)
 
         // 6. Auth-аккаунт
         val ok = authRepository.deleteAccount() is DomainResult.Success

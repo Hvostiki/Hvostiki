@@ -1,6 +1,6 @@
 package com.bobryanskiy.hvostiki.feature.pet.presentation
 
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -38,7 +38,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -52,6 +51,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -97,7 +97,6 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PetScreen(
     onNavigateToCreatePair: (String) -> Unit,
@@ -615,13 +614,14 @@ private fun getActionText(action: PetAction): String = when (action) {
 
 @Composable
 private fun StatCard(label: String, value: Int, icon: String, resetKey: Any? = null) {
-    val target = value.coerceIn(0, 100) / 100f
-    val fraction = remember { Animatable(target) }
 
-    // смена питомца — мгновенный сброс, без перелёта из чужих значений
-    LaunchedEffect(resetKey) { fraction.snapTo(target) }
-    // действие с питомцем — плавная анимация
-    LaunchedEffect(value) { fraction.animateTo(target, animationSpec = tween(durationMillis = 250)) }
+    val fraction by key(resetKey) {
+        animateFloatAsState(
+            targetValue = value.coerceIn(0, 100) / 100f,
+            animationSpec = tween(durationMillis = 250),
+            label = "statFraction"
+        )
+    }
 
     val barColor = when {
         value > 60 -> MaterialTheme.colorScheme.primary
@@ -665,7 +665,7 @@ private fun StatCard(label: String, value: Int, icon: String, resetKey: Any? = n
                     Box(
                         modifier = Modifier
                             .fillMaxHeight()
-                            .fillMaxWidth(fraction.value)
+                            .fillMaxWidth(fraction.coerceIn(0f, 1f))
                             .clip(RoundedCornerShape(4.dp))
                             .background(barColor)
                     )
@@ -673,9 +673,11 @@ private fun StatCard(label: String, value: Int, icon: String, resetKey: Any? = n
             }
             Spacer(Modifier.width(12.dp))
             Text(
-                "${(fraction.value * 100).roundToInt()}%",
+                "${(fraction * 100).roundToInt()}%",
                 fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.bodyLarge
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.End,
+                modifier = Modifier.width(48.dp)
             )
         }
     }
