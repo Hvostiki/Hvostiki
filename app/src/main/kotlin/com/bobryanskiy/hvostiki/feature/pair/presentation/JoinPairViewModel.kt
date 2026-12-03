@@ -14,16 +14,19 @@ import com.bobryanskiy.hvostiki.core.domain.result.DomainResult
 import com.bobryanskiy.hvostiki.feature.pair.domain.usecase.FindPairByInviteKeyUseCase
 import com.bobryanskiy.hvostiki.feature.pair.domain.usecase.RequestJoinUseCase
 import com.bobryanskiy.hvostiki.core.domain.error.toUiErrorStringRes
+import com.bobryanskiy.hvostiki.core.domain.result.onFailure
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.bobryanskiy.hvostiki.feature.pair.domain.usecase.CancelJoinRequestUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.milliseconds
 
 sealed interface JoinPairUiState {
     data object Idle : JoinPairUiState
@@ -45,12 +48,18 @@ class JoinPairViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val logger: AppLogger
 ) : ViewModel() {
-
+    private companion object {
+        const val TAG = "JoinPairVM"
+        private const val PAIR_OBSERVE_TIMEOUT_MS = 10_000L
+    }
     private val _uiState = MutableStateFlow<JoinPairUiState>(JoinPairUiState.Idle)
-    val uiState: StateFlow<JoinPairUiState> = _uiState.asStateFlow()
 
+    val uiState: StateFlow<JoinPairUiState> = _uiState.asStateFlow()
     private var currentPairId: String? = null
+
     private var pairObservationJob: Job? = null
+
+
 
     private var isResuming = false
 
@@ -111,15 +120,37 @@ class JoinPairViewModel @Inject constructor(
     private fun startObservingPair(pairId: String) {
         pairObservationJob?.cancel()
         pairObservationJob = viewModelScope.launch {
+            val guard = launch {
+                delay(PAIR_OBSERVE_TIMEOUT_MS.milliseconds)
+                if (_uiState.value is JoinPairUiState.Searching ||
+                    _uiState.value is JoinPairUiState.SendingRequest
+                ) {
+                    logger.w(TAG, "Pair $pairId not observable within timeout, treating as offline")
+                    _uiState.value = JoinPairUiState.Error(R.string.error_pair_network)
+                }
+            }
             pairRepository.observePair(pairId)
                 .catch { e ->
-                    logger.e(TAG, "Observation error for %pairId", e)
-                    _uiState.value = JoinPairUiState.Error(R.string.error_unknown)
+                    logger.e(TAG, "Observation error for $pairId", e)
+                    _uiState.value = JoinPairUiState.Error(R.string.error_pair_network)
                 }
                 .collect { pair ->
-                    pair?.let { handlePairUpdate(it) }
+                    guard.cancel()
+                    if (pair == null) handlePairGone(pairId) else handlePairUpdate(pair)
                 }
         }
+    }
+
+    private suspend fun handlePairGone(pairId: String) {
+        logger.w(TAG, "Pair $pairId gone or access lost, clearing pointers")
+        val uid = userRepository.getCurrentUserId()
+        if (uid != null) {
+            userRepository.updateUserSession(uid, petId = null, pairId = null)
+                .onFailure { logger.w(TAG, "Cloud session cleanup failed: $it") }
+        }
+        currentPairId = null
+        _uiState.value = JoinPairUiState.Error(R.string.error_pair_not_found)
+        pairObservationJob?.cancel()
     }
 
     private fun handlePairUpdate(petPair: PetPair) {
@@ -157,7 +188,6 @@ class JoinPairViewModel @Inject constructor(
             (_uiState.value is JoinPairUiState.WaitingForApproval || isResuming)
         ) {
             isResuming = false
-            viewModelScope.launch { sessionRepository.clearPendingPairId() }
             _uiState.value = JoinPairUiState.Error(R.string.error_pair_request_rejected)
             pairObservationJob?.cancel()
             return
@@ -187,6 +217,7 @@ class JoinPairViewModel @Inject constructor(
     }
 
     fun resetState() {
+        viewModelScope.launch { sessionRepository.clearPendingPairId() }
         pairObservationJob?.cancel()
         pairObservationJob = null
         currentPairId = null
@@ -195,9 +226,5 @@ class JoinPairViewModel @Inject constructor(
 
     override fun onCleared() {
         pairObservationJob?.cancel()
-    }
-
-    private companion object {
-        const val TAG = "JoinPairVM"
     }
 }

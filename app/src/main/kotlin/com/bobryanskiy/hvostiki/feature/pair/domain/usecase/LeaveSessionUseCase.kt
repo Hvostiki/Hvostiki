@@ -3,6 +3,7 @@ package com.bobryanskiy.hvostiki.feature.pair.domain.usecase
 import com.bobryanskiy.hvostiki.core.domain.error.PairError
 import com.bobryanskiy.hvostiki.core.domain.result.DomainResult
 import com.bobryanskiy.hvostiki.core.domain.result.PairResult
+import com.bobryanskiy.hvostiki.core.domain.result.onFailure
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.bobryanskiy.hvostiki.feature.auth.domain.UserRepository
 import com.bobryanskiy.hvostiki.feature.pair.domain.PairRepository
@@ -49,9 +50,8 @@ class LeaveSessionUseCase @Inject constructor(
             return leaveResult
         }
 
-        try { userRepository.updateUserSession(userId, petId = null, pairId = null) }
-        catch (e: CancellationException) { throw e }
-        catch (e: Exception) { logger.w(tag, "Failed to update user session", e) }
+        userRepository.updateUserSession(userId, petId = null, pairId = null)
+            .onFailure { logger.w(tag, "Failed to update user session: $it") }
 
         logger.d(tag, "✅ User $userId left pair $pairId")
         return DomainResult.Success(Unit)

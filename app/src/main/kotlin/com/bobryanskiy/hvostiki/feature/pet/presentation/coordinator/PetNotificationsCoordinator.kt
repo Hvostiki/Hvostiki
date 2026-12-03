@@ -6,7 +6,9 @@ import com.bobryanskiy.hvostiki.core.domain.repository.SettingsRepository
 import com.bobryanskiy.hvostiki.core.domain.util.Clock
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.bobryanskiy.hvostiki.core.notification.NotificationHelper
+import com.bobryanskiy.hvostiki.core.notification.NotificationStringResolver
 import com.bobryanskiy.hvostiki.feature.pet.domain.usecase.CalculateLiveStatsUseCase
+import com.bobryanskiy.hvostiki.feature.pet.domain.usecase.PreparePetNotificationUseCase
 import com.bobryanskiy.hvostiki.feature.pet.work.PetNotificationWorker
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
@@ -22,6 +24,8 @@ class PetNotificationsCoordinator @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val petNotificationWorker: PetNotificationWorker,
     private val calculateLiveStatsUseCase: CalculateLiveStatsUseCase,
+    private val preparePetNotificationUseCase: PreparePetNotificationUseCase,
+    private val notificationStringResolver: NotificationStringResolver,
     private val clock: Clock,
     private val logger: AppLogger
 ) {
@@ -39,6 +43,20 @@ class PetNotificationsCoordinator @Inject constructor(
             petId = livePet.id,
             pet = livePet,
             notificationsEnabled = notificationsEnabled
+        )
+    }
+
+    suspend fun showDeathNotification(pet: Pet) {
+        val notification = preparePetNotificationUseCase.deathEvent(pet)
+        notificationHelper.showPetNotification(
+            NotificationHelper.NotificationData(
+                petId = notification.petId,
+                petName = notification.petName,
+                title = notificationStringResolver.resolveTitle(notification),
+                message = notificationStringResolver.resolveMessage(notification),
+                isUrgent = notification.isUrgent,
+                status = notification.status
+            )
         )
     }
 

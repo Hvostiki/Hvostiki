@@ -5,6 +5,7 @@ import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.bobryanskiy.hvostiki.data.remote.PairKeys
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -35,8 +36,16 @@ class FirestorePairRemoteDataSource @Inject constructor(
         val registration = db.collection("pairs").document(pairId)
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
-                    logger.w(TAG, "⚠️ Pair $pairId snapshot error, closing for retry", error)
-                    close(error)
+                    if (error.code == FirebaseFirestoreException.Code.PERMISSION_DENIED ||
+                        error.code == FirebaseFirestoreException.Code.NOT_FOUND
+                    ) {
+                        logger.w(TAG, "Pair $pairId gone or access lost, terminating observation")
+                        trySend(null)
+                        close()
+                    } else {
+                        logger.w(TAG, "⚠️ Pair $pairId snapshot error, closing for retry", error)
+                        close(error)
+                    }
                     return@addSnapshotListener
                 }
 

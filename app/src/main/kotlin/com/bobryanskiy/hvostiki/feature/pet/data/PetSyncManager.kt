@@ -12,6 +12,7 @@ import com.bobryanskiy.hvostiki.feature.pet.data.mapper.toDto
 import com.bobryanskiy.hvostiki.feature.pet.data.mapper.toEntity
 import com.bobryanskiy.hvostiki.feature.pet.data.remote.PetDto
 import com.bobryanskiy.hvostiki.feature.pet.data.remote.PetRemoteDataSource
+import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -32,6 +33,13 @@ class PetSyncManager @Inject constructor(
         private const val MAX_RETRIES = 3
         private const val INITIAL_RETRY_DELAY_MS = 1_000L
         private const val MAX_RETRY_DELAY_MS = 10_000L
+        private val PERMANENT_CODES = setOf(
+            FirebaseFirestoreException.Code.PERMISSION_DENIED,
+            FirebaseFirestoreException.Code.NOT_FOUND,
+            FirebaseFirestoreException.Code.INVALID_ARGUMENT,
+            FirebaseFirestoreException.Code.FAILED_PRECONDITION,
+            FirebaseFirestoreException.Code.UNAUTHENTICATED
+        )
     }
 
     /**
@@ -80,24 +88,31 @@ class PetSyncManager @Inject constructor(
         logger.d(TAG, "Syncing ${pendingPets.size} pending pets")
 
         var successCount = 0
-        var failureCount = 0
+        var transientFailures = 0
+        var permanentFailures = 0
 
         for (entity in pendingPets) {
             when (val result = syncSinglePet(entity.id, entity.updatedAt)) {
                 is DomainResult.Success -> successCount++
-                is DomainResult.Failure -> {
-                    failureCount++
-                    logger.w(TAG, "Sync failed for pet ${entity.id}: ${result.error}")
+                is DomainResult.Failure -> when (val error = result.error) {
+                    is SyncError.PermanentError -> {
+                        permanentFailures++
+                        logger.e(TAG, "Permanent sync failure for ${entity.id}: ${error.reason}")
+                    }
+                    else -> {
+                        transientFailures++
+                        logger.w(TAG, "Sync failed for pet ${entity.id}: $error")
+                    }
                 }
             }
         }
 
-        logger.d(TAG, "Sync completed: $successCount success, $failureCount failed")
+        logger.d(TAG, "Sync completed: $successCount ok, $transientFailures transient, $permanentFailures permanent")
 
-        if (failureCount == 0) {
+        if (transientFailures == 0) {
             DomainResult.Success(successCount)
         } else {
-            DomainResult.Failure(SyncError.PartialSuccess(successCount, failureCount))
+            DomainResult.Failure(SyncError.PartialSuccess(successCount, transientFailures))
         }
     }
 
@@ -115,6 +130,16 @@ class PetSyncManager @Inject constructor(
 
                 return DomainResult.Success(Unit)
 
+            } catch (e: FirebaseFirestoreException) {
+                if (e.code in PERMANENT_CODES) {
+                    logger.e(TAG, "Permanent sync error for $petId (${e.code}), not retrying", e)
+                    return DomainResult.Failure(SyncError.PermanentError(petId, e.code.name))
+                }
+                logger.e(TAG, "Sync attempt ${attempt + 1}/$MAX_RETRIES failed for $petId", e)
+                if (attempt < MAX_RETRIES - 1) {
+                    delay(retryDelay.milliseconds)
+                    retryDelay = (retryDelay * 2).coerceAtMost(MAX_RETRY_DELAY_MS)
+                }
             } catch (e: Exception) {
                 logger.e(TAG, "Sync attempt ${attempt + 1}/$MAX_RETRIES failed for $petId", e)
                 if (attempt < MAX_RETRIES - 1) {

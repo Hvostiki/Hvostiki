@@ -2,6 +2,7 @@ package com.bobryanskiy.hvostiki.feature.pet.presentation.coordinator
 
 import com.bobryanskiy.hvostiki.core.domain.model.Pet
 import com.bobryanskiy.hvostiki.core.domain.repository.SessionRepository
+import com.bobryanskiy.hvostiki.core.domain.result.onFailure
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.bobryanskiy.hvostiki.feature.auth.domain.UserRepository
 import com.bobryanskiy.hvostiki.feature.pet.domain.PetRepository
@@ -49,6 +50,11 @@ class PetAccessController @Inject constructor(
     private suspend fun cleanup(petId: String) {
         petRepository.deletePetLocal(petId)
         sessionRepository.clearActivePetId()
+        val uid = userRepository.getCurrentUserId()
+        if (uid != null) {
+            userRepository.updateUserSession(uid, petId = null, pairId = null)
+                .onFailure { logger.w(TAG, "Cloud session cleanup failed: $it") }
+        }
         logger.d(TAG, "🧹 Local-only cleanup for pet $petId")
     }
 }

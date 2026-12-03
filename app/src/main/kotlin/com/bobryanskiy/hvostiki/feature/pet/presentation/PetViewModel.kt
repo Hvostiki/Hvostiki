@@ -3,7 +3,6 @@ package com.bobryanskiy.hvostiki.feature.pet.presentation
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.bobryanskiy.hvostiki.R
 import com.bobryanskiy.hvostiki.core.domain.error.toUiErrorStringRes
 import com.bobryanskiy.hvostiki.core.domain.model.Pet
 import com.bobryanskiy.hvostiki.core.domain.model.PetAction
@@ -11,6 +10,8 @@ import com.bobryanskiy.hvostiki.core.domain.repository.SessionRepository
 import com.bobryanskiy.hvostiki.core.domain.result.DomainResult
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.bobryanskiy.hvostiki.core.di.IoDispatcher
+import com.bobryanskiy.hvostiki.feature.auth.domain.UserRepository
+import com.bobryanskiy.hvostiki.feature.pet.domain.usecase.DeletePetUseCase
 import com.bobryanskiy.hvostiki.feature.pet.domain.usecase.MathTask
 import com.bobryanskiy.hvostiki.feature.pet.domain.usecase.MathTaskGeneratorUseCase
 import com.bobryanskiy.hvostiki.feature.pet.presentation.delegate.PetActionDelegate
@@ -32,7 +33,6 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
-import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.milliseconds
 
 sealed class PetUiState {
@@ -72,6 +72,8 @@ class PetViewModel @Inject constructor(
     private val actionDelegate: PetActionDelegate,
     private val taskGenerator: MathTaskGeneratorUseCase,
     private val sessionRepository: SessionRepository,
+    private val userRepository: UserRepository,
+    private val deletePetUseCase: DeletePetUseCase,
     private val logger: AppLogger,
     @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher
 ) : ViewModel() {
@@ -92,6 +94,12 @@ class PetViewModel @Inject constructor(
 
     private val deathHandled = AtomicBoolean(false)
     private var activePetJob: Job? = null
+
+    private val _pendingDeletePetId = MutableStateFlow<String?>(null)
+    val pendingDeletePetId: StateFlow<String?> = _pendingDeletePetId.asStateFlow()
+
+    private val _deleteErrorRes = MutableStateFlow<Int?>(null)
+    val deleteErrorRes: StateFlow<Int?> = _deleteErrorRes.asStateFlow()
 
     companion object {
         private const val TAG = "PetVM"
@@ -122,6 +130,22 @@ class PetViewModel @Inject constructor(
         }
     }
 
+    fun requestDelete(petId: String) { _pendingDeletePetId.value = petId }
+    fun cancelDelete() { _pendingDeletePetId.value = null }
+    fun clearDeleteError() { _deleteErrorRes.value = null }
+
+    fun confirmDelete() {
+        val petId = _pendingDeletePetId.value ?: return
+        _pendingDeletePetId.value = null
+        viewModelScope.launch {
+            val uid = userRepository.getCurrentUserId() ?: return@launch
+            when (val result = deletePetUseCase(petId, uid)) {
+                is DomainResult.Success -> logger.d(TAG, "🗑️ Pet $petId deleted")
+                is DomainResult.Failure -> _deleteErrorRes.value = result.error.toUiErrorStringRes()
+            }
+        }
+    }
+
     fun generateMathTask(): MathTask = taskGenerator()
 
     fun onActionRequested(action: PetAction) {
@@ -144,18 +168,6 @@ class PetViewModel @Inject constructor(
 
     fun onDialogDismiss() {
         _dialogState.value = null
-    }
-
-    fun abandonPet(onDeleted: () -> Unit) {
-        viewModelScope.launch {
-            val result = withContext(ioDispatcher) {
-                actionDelegate.abandonPet(petId)
-            }
-            when (result) {
-                is DomainResult.Success -> onDeleted()
-                is DomainResult.Failure -> _uiEvent.emit(UiEvent.ShowError(R.string.error_unknown))
-            }
-        }
     }
 
     fun triggerAlarmManually() {

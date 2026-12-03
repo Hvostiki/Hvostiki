@@ -15,22 +15,14 @@ class PreparePetNotificationUseCase @Inject constructor(
     operator fun invoke(pet: Pet): PetNotification {
         val config = balanceConfigRepository.get()
 
-        if (pet.lifeState.status == PetLifeStatus.DEAD) {
-            val deathKey = when (pet.lifeState.deathCause) {
-                DeathCause.HUNGER -> NotificationKey.DeadFromHunger
-                DeathCause.EXHAUSTION -> NotificationKey.DeadFromExhaustion
-                DeathCause.DISEASE -> NotificationKey.DeadFromDisease
-                DeathCause.ESCAPED -> NotificationKey.DeadEscaped
-                null -> NotificationKey.Dead
-            }
-
+        if (pet.lifeState.isTerminal()) {
             return PetNotification(
                 petId = pet.id,
                 petName = pet.profile.name,
-                key = deathKey,
-                isUrgent = true,
-                status = PetLifeStatus.DEAD,
-                shouldShow = true
+                key = NotificationKey.Dead,
+                isUrgent = false,
+                status = pet.lifeState.status,
+                shouldShow = false
             )
         }
 
@@ -59,6 +51,24 @@ class PreparePetNotificationUseCase @Inject constructor(
             key = key,
             isUrgent = isCritical,
             status = pet.lifeState.status,
+            shouldShow = true
+        )
+    }
+
+    fun deathEvent(pet: Pet): PetNotification {
+        val deathKey = when (pet.lifeState.deathCause) {
+            DeathCause.HUNGER -> NotificationKey.DeadFromHunger
+            DeathCause.EXHAUSTION -> NotificationKey.DeadFromExhaustion
+            DeathCause.DISEASE -> NotificationKey.DeadFromDisease
+            DeathCause.ESCAPED -> NotificationKey.DeadEscaped
+            null -> NotificationKey.Dead
+        }
+        return PetNotification(
+            petId = pet.id,
+            petName = pet.profile.name,
+            key = deathKey,
+            isUrgent = true,
+            status = PetLifeStatus.DEAD,
             shouldShow = true
         )
     }

@@ -13,7 +13,9 @@ import com.bobryanskiy.hvostiki.core.domain.util.NameLimits
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.bobryanskiy.hvostiki.core.notification.NotificationHelper
 import com.bobryanskiy.hvostiki.core.di.IoDispatcher
+import com.bobryanskiy.hvostiki.core.domain.result.onFailure
 import com.bobryanskiy.hvostiki.feature.auth.domain.AuthRepository
+import com.bobryanskiy.hvostiki.feature.auth.domain.UserRepository
 import com.bobryanskiy.hvostiki.feature.pet.domain.PetRepository
 import com.bobryanskiy.hvostiki.feature.pet.data.local.PetLocalDataSource
 import com.bobryanskiy.hvostiki.feature.pet.data.mapper.toDomain
@@ -21,6 +23,7 @@ import com.bobryanskiy.hvostiki.feature.pet.data.mapper.toDto
 import com.bobryanskiy.hvostiki.feature.pet.data.mapper.toEntity
 import com.bobryanskiy.hvostiki.feature.pet.data.remote.PetDto
 import com.bobryanskiy.hvostiki.feature.pet.data.remote.PetRemoteDataSource
+import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -48,6 +51,7 @@ class PetRepositoryImpl @Inject constructor(
     private val logger: AppLogger,
     private val notificationHelper: NotificationHelper,
     private val petAlarmManager: PetAlarmManager,
+    private val userRepository: UserRepository,
     @param:IoDispatcher private val io: CoroutineDispatcher
 ) : PetRepository {
 
@@ -71,8 +75,15 @@ class PetRepositoryImpl @Inject constructor(
                 try {
                     remote.observePet(petId).collect { dto ->
                         if (dto == null) {
-                            local.deletePet(petId)
-                            logger.d(TAG, "🗑️ Pet deleted in cloud, removed locally: $petId")
+                            val localEntity = local.getPet(petId)
+                            val uid = authRepository.getCurrentUserId()
+                            if (localEntity != null && localEntity.ownerUserId == uid) {
+                                // облако потеряло документ (легаси-удаление): восстанавливаем из локального, мемориал жив
+                                logger.w(TAG, "Cloud doc missing for own pet $petId, restoring from local")
+                                scheduleSync(petId, localEntity.toDto())
+                            } else {
+                                cleanupOrphan(petId)
+                            }
                             return@collect
                         }
 
@@ -85,6 +96,20 @@ class PetRepositoryImpl @Inject constructor(
                     }
                 } catch (e: CancellationException) {
                     throw e
+                } catch (e: FirebaseFirestoreException) {
+                    if (e.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
+                        val localOwner = local.getPet(petId)?.ownerUserId
+                        val uid = authRepository.getCurrentUserId()
+                        if (localOwner != null && localOwner != uid) {
+                            // чужая копия (гость после кика/выхода) → anti-dup чистка
+                            cleanupOrphan(petId)
+                        } else {
+                            // свой пет, но доступ закрыт: локальное НЕ удаляем, это баг доступа
+                            logger.e(TAG, "Access denied for own pet $petId, keeping local data", e)
+                        }
+                    } else {
+                        logger.e(TAG, "Firestore observe error for $petId", e)
+                    }
                 } catch (e: Exception) {
                     logger.e(TAG, "Firestore observe error for $petId", e)
                 }
@@ -96,6 +121,18 @@ class PetRepositoryImpl @Inject constructor(
                 .collect { pet -> emit(pet) }
         }
     }.flowOn(io)
+
+    private suspend fun cleanupOrphan(petId: String) {
+        local.deletePet(petId)
+        petAlarmManager.cancelCheck(petId)
+        notificationHelper.cancelPetNotification(petId)
+        val uid = authRepository.getCurrentUserId()
+        if (uid != null) {
+            userRepository.updateUserSession(uid, petId = null, pairId = null)
+                .onFailure { logger.w(TAG, "Session cleanup failed for $petId: $it") }
+        }
+        logger.d(TAG, "🧹 Orphan pet cleaned locally: $petId")
+    }
 
 
     override suspend fun getPetById(petId: String): PetResult<Pet?> = execute {
@@ -140,7 +177,8 @@ class PetRepositoryImpl @Inject constructor(
         val now = clock.currentTimeMillis()
         local.updateLifeState(petId, state.status, state.deathCause, now)
         if (authRepository.isLoggedIn()) {
-            scheduleLifeStateSync(petId, state.status.name, state.deathCause?.name, now)
+            val dto = local.getPet(petId)?.toDto()
+            if (dto != null) scheduleSync(petId, dto)
         }
     }
 

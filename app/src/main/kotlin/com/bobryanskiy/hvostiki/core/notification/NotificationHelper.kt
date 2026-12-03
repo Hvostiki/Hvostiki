@@ -32,6 +32,8 @@ class NotificationHelper @Inject constructor(
 
         private const val CHANNEL_ID_URGENT = "pet_urgent"    // critical/death: HIGH (звук + heads-up)
         private const val CHANNEL_ID_REGULAR = "pet_regular"  // warning: DEFAULT (звук, без heads-up)
+        private const val CHANNEL_ID_URGENT_SILENT = "pet_urgent_silent"
+        private const val CHANNEL_ID_REGULAR_SILENT = "pet_regular_silent"
     }
 
     init {
@@ -56,7 +58,13 @@ class NotificationHelper @Inject constructor(
             }
         }
 
-        val channelId = if (data.isUrgent) CHANNEL_ID_URGENT else CHANNEL_ID_REGULAR
+        val soundEnabled = settingsRepository.observeSoundEnabled().first()
+        val channelId = when {
+            data.isUrgent && soundEnabled -> CHANNEL_ID_URGENT
+            data.isUrgent -> CHANNEL_ID_URGENT_SILENT
+            soundEnabled -> CHANNEL_ID_REGULAR
+            else -> CHANNEL_ID_REGULAR_SILENT
+        }
 
         logger.d(TAG, "🔔 Showing notification for ${data.petName}, channel=$channelId")
 
@@ -136,7 +144,27 @@ class NotificationHelper @Inject constructor(
             )
         }
 
-        manager.createNotificationChannels(listOf(urgentChannel, regularChannel))
+        val urgentChannelSilent = NotificationChannel(
+            CHANNEL_ID_URGENT_SILENT,
+            context.getString(R.string.notif_channel_urgent),
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = context.getString(R.string.notif_channel_urgent_desc)
+            enableVibration(true)
+            setSound(null, null)
+        }
+
+        val regularChannelSilent = NotificationChannel(
+            CHANNEL_ID_REGULAR_SILENT,
+            context.getString(R.string.notif_channel_regular),
+            NotificationManager.IMPORTANCE_DEFAULT
+        ).apply {
+            description = context.getString(R.string.notif_channel_regular_desc)
+            enableVibration(true)
+            setSound(null, null)
+        }
+
+        manager.createNotificationChannels(listOf(urgentChannel, regularChannel, urgentChannelSilent, regularChannelSilent))
     }
 
     data class NotificationData(

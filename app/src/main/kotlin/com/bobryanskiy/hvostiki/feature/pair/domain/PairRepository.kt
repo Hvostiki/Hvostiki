@@ -14,7 +14,7 @@ interface PairRepository {
     suspend fun getPairsWhereGuest(uid: String): PairResult<List<PetPair>>
     suspend fun getPairsWherePendingGuest(uid: String): PairResult<List<PetPair>>
 
-    suspend fun createPair(creatorId: String, pairName: String, petId: String): PairResult<String>
+    suspend fun createPair(creatorId: String, pairName: String, petId: String): PairResult<PetPair>
     suspend fun generateInviteKey(pairId: String): PairResult<String>
     suspend fun findPairByInviteKey(inviteKey: String): PairResult<PetPair>
     suspend fun updatePairName(pairId: String, newName: String): PairResult<Unit>

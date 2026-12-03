@@ -1,72 +1,55 @@
 package com.bobryanskiy.hvostiki.feature.pair.domain.usecase
 
-import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.bobryanskiy.hvostiki.core.domain.error.PairError
-import com.bobryanskiy.hvostiki.core.domain.repository.BalanceConfigRepository
-import com.bobryanskiy.hvostiki.feature.pair.domain.PairRepository
-import com.bobryanskiy.hvostiki.feature.auth.domain.UserRepository
 import com.bobryanskiy.hvostiki.core.domain.result.DomainResult
 import com.bobryanskiy.hvostiki.core.domain.result.PairResult
-import com.bobryanskiy.hvostiki.core.domain.util.Clock
+import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.bobryanskiy.hvostiki.core.util.ValidationUtils.getPairNameErrorResId
+import com.bobryanskiy.hvostiki.feature.auth.domain.UserRepository
+import com.bobryanskiy.hvostiki.feature.pair.domain.PairRepository
 import javax.inject.Inject
 
 class CreatePairWithInviteUseCase @Inject constructor(
     private val pairRepository: PairRepository,
     private val userRepository: UserRepository,
-    private val clock: Clock,
-    private val balanceConfigRepository: BalanceConfigRepository,
     private val logger: AppLogger
 ) {
     companion object {
-        private const val TAG = "CreatePairUseCase"
+        private const val TAG = "CreatePairWithInvite"
     }
 
     suspend operator fun invoke(pairName: String, petId: String): PairResult<PairInviteData> {
-        val config = balanceConfigRepository.get()
-
         val trimmed = pairName.trim()
-        logger.d(TAG, "invoke: name='$trimmed', petId='$petId'")
-
-        val errorResId = getPairNameErrorResId(trimmed)
-        if (errorResId != null) {
-            logger.w(TAG, "Validation failed: $errorResId")
+        if (getPairNameErrorResId(trimmed) != null) {
+            logger.w(TAG, "Pair name validation failed")
             return DomainResult.Failure(PairError.InvalidInput)
         }
 
         val creatorId = userRepository.getCurrentUserId()
-        if (creatorId == null) {
-            logger.e(TAG, "❌ Not authenticated!")
-            return DomainResult.Failure(PairError.NotAuthenticated)
-        }
-        logger.d(TAG, "creatorId=$creatorId")
+            ?: return DomainResult.Failure(PairError.NotAuthenticated)
 
-        logger.d(TAG, "Calling pairRepository.createPair...")
-        val pairIdResult = pairRepository.createPair(creatorId, trimmed, petId)
-        if (pairIdResult is DomainResult.Failure) {
-            logger.e(TAG, "❌ createPair failed: ${pairIdResult.error}")
-            return pairIdResult
-        }
-
-        val pairId = (pairIdResult as DomainResult.Success).data
-        logger.d(TAG, "pairId=$pairId, generating invite key...")
-
-        return when (val codeResult = pairRepository.generateInviteKey(pairId)) {
+        return when (val result = pairRepository.createPair(creatorId, trimmed, petId)) {
             is DomainResult.Success -> {
-                logger.d(TAG, "✅ Invite code generated")
-                DomainResult.Success(
-                    PairInviteData(
-                        pairId = pairId,
-                        inviteCode = codeResult.data,
-                        expiresAt = clock.currentTimeMillis() + config.inviteValidityMs,
-                        creatorId = creatorId
+                val pair = result.data
+                val invite = pair.inviteKey
+                if (invite == null) {
+                    logger.e(TAG, "Created pair ${pair.id} has no invite key")
+                    DomainResult.Failure(PairError.InvalidRequest)
+                } else {
+                    logger.d(TAG, "✅ Pair ${pair.id} created with invite")
+                    DomainResult.Success(
+                        PairInviteData(
+                            pairId = pair.id,
+                            inviteCode = invite.code,
+                            expiresAt = invite.expiresAt,
+                            creatorId = creatorId
+                        )
                     )
-                )
+                }
             }
-
             is DomainResult.Failure -> {
-                logger.e(TAG, "❌ generateInviteKey failed: ${codeResult.error}")
-                codeResult
+                logger.e(TAG, "createPair failed: ${result.error}")
+                result
             }
         }
     }

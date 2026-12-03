@@ -13,6 +13,7 @@ import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.bobryanskiy.hvostiki.feature.auth.domain.UserRepository
 import com.bobryanskiy.hvostiki.feature.pair.data.mapper.toDomain
 import com.bobryanskiy.hvostiki.feature.pair.data.remote.FirestorePairRemoteDataSource
+import com.bobryanskiy.hvostiki.feature.pair.data.remote.InviteKeyDto
 import com.bobryanskiy.hvostiki.feature.pair.data.remote.PairDto
 import com.bobryanskiy.hvostiki.feature.pair.domain.PairRepository
 import com.bobryanskiy.hvostiki.feature.pet.domain.PetRepository
@@ -22,6 +23,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
+import java.security.SecureRandom
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -35,17 +37,15 @@ class PairRepositoryImpl @Inject constructor(
     private val logger: AppLogger
 ) : PairRepository {
 
+
     companion object {
         private const val TAG = "PairRepo"
+        private val inviteRandom = SecureRandom()
     }
 
     override fun observePair(pairId: String): Flow<PetPair?> =
         remote.observePair(pairId)
             .map { dto -> dto?.toDomain(pairId) }
-            .catch { e ->
-                logger.e(TAG, "Error observing pair $pairId", e)
-                emit(null)
-            }
 
     override fun observePendingRequests(pairId: String): Flow<List<PendingRequest>> =
         remote.observePendingRequests(pairId)
@@ -66,9 +66,10 @@ class PairRepositoryImpl @Inject constructor(
         creatorId: String,
         pairName: String,
         petId: String
-    ): PairResult<String> = try {
+    ): PairResult<PetPair> = try {
         val pairId = remote.generateDocumentId("pairs")
         val now = clock.currentTimeMillis()
+        val config = balanceConfigRepository.get()
 
         val dto = PairDto(
             name = pairName,
@@ -78,7 +79,10 @@ class PairRepositoryImpl @Inject constructor(
             status = PairStatus.PENDING.name,
             createdAt = now,
             updatedAt = now,
-            inviteKey = null,
+            inviteKey = InviteKeyDto(
+                code = generateRandomCode(),
+                expiresAt = now + config.inviteValidityMs
+            ),
             pendingRequest = null
         )
 
@@ -87,7 +91,7 @@ class PairRepositoryImpl @Inject constructor(
         petRepository.updatePairId(petId, pairId)
         userRepository.updateUserSession(creatorId, petId, pairId)
 
-        DomainResult.Success(pairId)
+        DomainResult.Success(dto.toDomain(pairId))
     } catch (e: Throwable) {
         if (e is CancellationException) throw e
         logger.e(TAG, "createPair failed", e)
@@ -273,8 +277,8 @@ class PairRepositoryImpl @Inject constructor(
     }
 
     private fun generateRandomCode(length: Int = 6): String {
-        val chars = ('A'..'Z').plusElement(('0'..'9'))
-        return (1..length).map { chars.random() }.joinToString("")
+        val chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+        return (1..length).map { chars[inviteRandom.nextInt(chars.length)] }.joinToString("")
     }
 
     private fun mapToPairError(error: Throwable): PairError = when (error) {

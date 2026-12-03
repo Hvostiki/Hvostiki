@@ -57,6 +57,10 @@
     <string name="menu_profile">Профиль и Статы</string>
     <string name="menu_rename">Переименовать</string>
     <string name="menu_delete">Удалить питомца</string>
+    <string name="delete_pet_confirm_title">Удалить питомца?</string>
+    <string name="delete_pet_confirm_body">Питомец и его история будут удалены навсегда. Это действие нельзя отменить.</string>
+    <string name="delete_pet_confirm_action">Удалить</string>
+    <string name="delete_pet_confirm_cancel">Отмена</string>
 
     <!-- Stats -->
     <string name="stat_hunger">Голод</string>

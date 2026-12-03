@@ -47,7 +47,11 @@ class AuthRepositoryImpl @Inject constructor(
         val result = auth.createUserWithEmailAndPassword(cleanEmail, password).await()
         val uid = result.user?.uid ?: throw IllegalStateException("User created but uid is null")
 
-        userRepository.createUser(uid)
+        val createResult = userRepository.createUser(uid)
+        if (createResult is DomainResult.Failure) {
+            logger.e(TAG, "User doc creation failed for $uid: ${createResult.error}")
+            return DomainResult.Failure(createResult.error)
+        }
 
         logger.d(TAG, "✅ User signed up: $uid")
         DomainResult.Success(Unit)

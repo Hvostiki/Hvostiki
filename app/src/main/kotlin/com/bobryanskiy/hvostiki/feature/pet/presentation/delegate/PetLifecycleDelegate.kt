@@ -61,6 +61,7 @@ class PetLifecycleDelegate @Inject constructor(
 
     suspend fun handlePetDeath(pet: Pet) {
         handlePetDeathUseCase(pet)
+        notificationsCoordinator.showDeathNotification(pet)
         notificationsCoordinator.cancelAlarm(pet.id)
     }
 }

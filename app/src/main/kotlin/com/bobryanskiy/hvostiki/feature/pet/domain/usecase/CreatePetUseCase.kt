@@ -13,6 +13,7 @@ import com.bobryanskiy.hvostiki.core.domain.result.PetResult
 import com.bobryanskiy.hvostiki.core.domain.util.Clock
 import com.bobryanskiy.hvostiki.core.domain.util.IdGenerator
 import com.bobryanskiy.hvostiki.core.domain.util.NameLimits
+import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.bobryanskiy.hvostiki.feature.auth.domain.AuthRepository
 import com.bobryanskiy.hvostiki.feature.pet.domain.PetRepository
 import javax.inject.Inject
@@ -23,13 +24,21 @@ class CreatePetUseCase @Inject constructor(
     private val sessionRepository: SessionRepository,
     private val balanceConfigRepository: BalanceConfigRepository,
     private val clock: Clock,
-    private val idGenerator: IdGenerator
+    private val idGenerator: IdGenerator,
+    private val logger: AppLogger
 ) {
     suspend operator fun invoke(name: String): PetResult<String> {
         val trimmed = name.trim()
 
         if (trimmed.length !in NameLimits.PET_NAME_MIN..NameLimits.PET_NAME_MAX) {
             return DomainResult.Failure(PetError.InvalidInput)
+        }
+
+        val existingActive = sessionRepository.getActivePetId()
+            ?.let { petRepository.getPetById(it).getOrNull() }
+        if (existingActive != null && !existingActive.lifeState.isTerminal()) {
+            logger.d(TAG, "Active pet already exists, returning it (idempotent create)")
+            return DomainResult.Success(existingActive.id)
         }
 
         val ownerId = authRepository.getCurrentUserId()
@@ -61,4 +70,6 @@ class CreatePetUseCase @Inject constructor(
         sessionRepository.saveActivePetId(newPet.id)
         return DomainResult.Success(newPet.id)
     }
+
+    companion object { private const val TAG = "CreatePet"}
 }

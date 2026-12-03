@@ -56,6 +56,11 @@ class PetNotificationWorker @Inject constructor(
         var notificationsShown = 0
 
         pets.forEach { pet ->
+            if (pet.lifeState.isTerminal()) {
+                logger.d(TAG, "⏭️ Skipping terminal pet ${pet.profile.name}")
+                return@forEach
+            }
+
             val notification = prepareNotification(pet)
 
             if (!notification.shouldShow) {

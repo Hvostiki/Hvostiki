@@ -99,7 +99,8 @@ fun JoinPairScreen(
                 )
                 is JoinPairUiState.Error -> ErrorContent(
                     messageResId = state.messageResId,
-                    onRetry = { viewModel.resetState() }
+                    onRetry = { viewModel.resetState() },
+                    onBack = onNavigateBack
                 )
                 is JoinPairUiState.Joined -> {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -262,7 +263,7 @@ private fun LoadingContent(message: String) {
 }
 
 @Composable
-internal fun ErrorContent(messageResId: Int, onRetry: () -> Unit) {
+internal fun ErrorContent(messageResId: Int, onRetry: () -> Unit, onBack: () -> Unit) {
     val message = stringResource(messageResId)
     val tryAgainText = stringResource(R.string.try_again)
 
@@ -284,6 +285,13 @@ internal fun ErrorContent(messageResId: Int, onRetry: () -> Unit) {
             modifier = Modifier.semantics { role = Role.Button }
         ) {
             Text(tryAgainText)
+        }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = onBack,
+            modifier = Modifier.semantics { role = Role.Button }
+        ) {
+            Text(stringResource(R.string.back))
         }
     }
 }

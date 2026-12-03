@@ -80,7 +80,7 @@ class PairActiveViewModel @Inject constructor(
                             val currentUserId = userRepository.getCurrentUserId()
                             val partnerId = if (pair.userId1 == currentUserId) pair.userId2 else pair.userId1
                             if (partnerId != null && _partnerNickname.value == null) {
-                                _partnerNickname.value = userRepository.getUserNickname(partnerId)
+                                _partnerNickname.value = userRepository.getUserNickname(partnerId).getOrNull()
                             }
                             _uiState.value = PairActiveUiState.Content(
                                 pairId = pair.id,

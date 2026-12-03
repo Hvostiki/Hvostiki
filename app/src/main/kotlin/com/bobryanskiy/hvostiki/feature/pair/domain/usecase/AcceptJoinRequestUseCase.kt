@@ -3,6 +3,7 @@ package com.bobryanskiy.hvostiki.feature.pair.domain.usecase
 import com.bobryanskiy.hvostiki.core.domain.error.PairError
 import com.bobryanskiy.hvostiki.core.domain.result.DomainResult
 import com.bobryanskiy.hvostiki.core.domain.result.PairResult
+import com.bobryanskiy.hvostiki.core.domain.result.onFailure
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.bobryanskiy.hvostiki.feature.auth.domain.UserRepository
 import com.bobryanskiy.hvostiki.feature.pair.domain.PairRepository
@@ -55,6 +56,7 @@ class AcceptJoinRequestUseCase @Inject constructor(
             is DomainResult.Success -> {
                 logger.d(TAG, "✅ Guest $guestId joined pair $pairId")
                 userRepository.updateUserSession(callerId, hostPetId, pairId)
+                    .onFailure { logger.w(TAG, "Session cache update failed: $it") }
             }
             is DomainResult.Failure -> {
                 logger.e(TAG, "❌ Failed to accept join request: ${result.error}")

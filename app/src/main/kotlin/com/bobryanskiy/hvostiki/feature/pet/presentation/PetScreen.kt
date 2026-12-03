@@ -1,5 +1,6 @@
 package com.bobryanskiy.hvostiki.feature.pet.presentation
 
+import android.widget.Toast
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -62,6 +63,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -115,6 +117,9 @@ fun PetScreen(
     var showMenu by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
     val resources = LocalResources.current
+    val pendingDelete by viewModel.pendingDeletePetId.collectAsStateWithLifecycle()
+    val deleteError by viewModel.deleteErrorRes.collectAsStateWithLifecycle()
+    val context = LocalContext.current
 
     val appName = stringResource(R.string.app_name)
     val menuProfileDesc = stringResource(R.string.menu_profile)
@@ -130,6 +135,13 @@ fun PetScreen(
     val waitingPairDesc = stringResource(R.string.pet_cd_waiting_pair)
     val hasPendingDesc = stringResource(R.string.has_pending_requests)
     val activePairDesc = stringResource(R.string.pet_cd_active_pair)
+
+    LaunchedEffect(deleteError) {
+        if (deleteError != null) {
+            Toast.makeText(context, deleteError!!, Toast.LENGTH_LONG).show()
+            viewModel.clearDeleteError()
+        }
+    }
 
     LaunchedEffect(viewModel) {
         viewModel.start()
@@ -151,6 +163,13 @@ fun PetScreen(
                 }
             }
         }
+    }
+
+    if (pendingDelete != null) {
+        ConfirmDeletePetDialog(
+            onConfirm = viewModel::confirmDelete,
+            onDismiss = viewModel::cancelDelete
+        )
     }
 
     Scaffold(
@@ -214,7 +233,7 @@ fun PetScreen(
                             },
                             onClick = {
                                 showMenu = false
-                                viewModel.abandonPet(onDeleted = onNavigateToMain)
+                                viewModel.requestDelete(petId)
                             },
                             leadingIcon = {
                                 Icon(
@@ -705,4 +724,19 @@ private fun ActionBtn(action: PetAction, icon: String, label: String, onClick: (
             Text(label, fontSize = 11.sp, maxLines = 1)
         }
     }
+}
+
+@Composable
+fun ConfirmDeletePetDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.delete_pet_confirm_title)) },
+        text = { Text(stringResource(R.string.delete_pet_confirm_body)) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) { Text(stringResource(R.string.delete_pet_confirm_action)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.delete_pet_confirm_cancel)) }
+        }
+    )
 }

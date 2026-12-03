@@ -24,6 +24,8 @@ import com.bobryanskiy.hvostiki.core.domain.repository.SettingsRepository
 import com.bobryanskiy.hvostiki.feature.auth.domain.UserRepository
 import com.bobryanskiy.hvostiki.core.domain.util.Clock
 import com.bobryanskiy.hvostiki.core.domain.util.IdGenerator
+import com.bobryanskiy.hvostiki.feature.auth.data.remote.FirestoreUserRemoteDataSource
+import com.bobryanskiy.hvostiki.feature.auth.data.remote.UserRemoteDataSource
 import com.bobryanskiy.hvostiki.feature.pair.data.remote.FirestorePairRemoteDataSource
 import com.bobryanskiy.hvostiki.feature.pair.data.remote.PairRemoteDataSource
 import com.bobryanskiy.hvostiki.feature.pet.data.remote.FirestorePetRemoteDataSource
@@ -64,6 +66,8 @@ abstract class DataModule {
     abstract fun bindPetRemoteDataSource(impl: FirestorePetRemoteDataSource): PetRemoteDataSource
     @Binds @Singleton
     abstract fun bindPairRemoteDataSource(impl: FirestorePairRemoteDataSource): PairRemoteDataSource
+    @Binds @Singleton
+    abstract fun bindUserRemoteDataSource(impl: FirestoreUserRemoteDataSource): UserRemoteDataSource
     @Binds @Singleton
     abstract fun bindPetLocalDataSource(impl: RoomPetLocalDataSource): PetLocalDataSource
 

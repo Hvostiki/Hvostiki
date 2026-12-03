@@ -45,7 +45,7 @@ class EditNicknameViewModel @Inject constructor(
                 _uiState.value = EditNicknameUiState.Error(R.string.error_not_authenticated)
                 return@launch
             }
-            val current = userRepository.getUserNickname(uid) ?: ""
+            val current = userRepository.getUserNickname(uid).getOrNull() ?: ""
             _nickname.value = current
             _uiState.value = EditNicknameUiState.Loaded(current)
         }

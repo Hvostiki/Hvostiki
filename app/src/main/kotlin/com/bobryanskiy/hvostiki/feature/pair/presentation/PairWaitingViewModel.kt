@@ -10,6 +10,7 @@ import com.bobryanskiy.hvostiki.core.domain.model.PairStatus
 import com.bobryanskiy.hvostiki.core.domain.model.PendingRequest
 import com.bobryanskiy.hvostiki.core.domain.repository.BalanceConfigRepository
 import com.bobryanskiy.hvostiki.core.domain.result.DomainResult
+import com.bobryanskiy.hvostiki.core.domain.result.onFailure
 import com.bobryanskiy.hvostiki.core.domain.util.Clock
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.bobryanskiy.hvostiki.core.util.updateState
@@ -20,12 +21,14 @@ import com.bobryanskiy.hvostiki.feature.pair.domain.usecase.ObservePendingReques
 import com.bobryanskiy.hvostiki.feature.pair.domain.usecase.RejectJoinRequestUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.milliseconds
 
 sealed interface PairWaitingUiState {
     data object Loading : PairWaitingUiState
@@ -70,14 +73,29 @@ class PairWaitingViewModel @Inject constructor(
 
     private fun observePair() {
         pairJob = viewModelScope.launch {
+            val guard = launch {
+                delay(PAIR_OBSERVE_TIMEOUT_MS.milliseconds)
+                if (_uiState.value is PairWaitingUiState.Loading) {
+                    logger.w(TAG, "Pair $pairId not observable within timeout, treating as offline")
+                    _uiState.value = PairWaitingUiState.Error(R.string.error_pair_network)
+                }
+            }
             pairRepository.observePair(pairId)
                 .catch { e ->
-                    logger.w(TAG, "observePair failed for %pairId", e)
-                    _uiState.value = PairWaitingUiState.Error(R.string.error_unknown)
+                    logger.w(TAG, "observePair failed for $pairId", e)
+                    guard.cancel()
+                    _uiState.value = PairWaitingUiState.Error(R.string.error_pair_network)
                 }
                 .collect { pair ->
+                    guard.cancel()
                     when {
                         pair == null -> {
+                            logger.w(TAG, "Pair $pairId gone or access lost")
+                            val uid = userRepository.getCurrentUserId()
+                            if (uid != null) {
+                                userRepository.updateUserSession(uid, petId = null, pairId = null)
+                                    .onFailure { logger.w(TAG, "Cloud session cleanup failed: $it") }
+                            }
                             _uiState.value = PairWaitingUiState.Error(R.string.error_pair_not_found)
                         }
                         pair.status == PairStatus.ACTIVE -> {
@@ -106,7 +124,7 @@ class PairWaitingViewModel @Inject constructor(
                 .collect { requests ->
                     requests.forEach { request ->
                         if (!_nicknames.value.containsKey(request.guestId)) {
-                            val nick = userRepository.getUserNickname(request.guestId)
+                            val nick = userRepository.getUserNickname(request.guestId).getOrNull()
                             _nicknames.updateState { it + (request.guestId to nick) }
                         }
                     }
@@ -166,5 +184,5 @@ class PairWaitingViewModel @Inject constructor(
         requestsJob?.cancel()
     }
 
-    private companion object { const val TAG = "PairWaitingVM" }
+    private companion object { const val TAG = "PairWaitingVM"; const val PAIR_OBSERVE_TIMEOUT_MS = 10_000L }
 }

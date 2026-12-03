@@ -35,6 +35,10 @@ class RescheduleAlarmsUseCase @Inject constructor(
         logger.d(TAG, "Rescheduling alarms for ${pets.size} pets")
 
         pets.forEach { pet ->
+            if (pet.lifeState.isTerminal()) {
+                petAlarmManager.cancelCheck(pet.id)
+                return@forEach
+            }
             val livePet = calculateLiveStatsUseCase(pet, clock.currentTimeMillis())
             petAlarmManager.scheduleSmartAlarm(
                 petId = livePet.id,
