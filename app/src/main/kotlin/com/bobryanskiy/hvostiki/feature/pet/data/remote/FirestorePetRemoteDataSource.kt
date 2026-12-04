@@ -23,7 +23,7 @@ class FirestorePetRemoteDataSource @Inject constructor(
     override fun observePet(petId: String): Flow<PetDto?> = callbackFlow {
         logger.d(TAG, "🔗 Attaching Firestore listener for pet: $petId")
 
-        val registration = db.collection("pets").document(petId)
+        val registration = db.collection(PetKeys.PETS).document(petId)
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
                     logger.w(TAG, "⚠️ Snapshot error for $petId", error)
@@ -55,10 +55,10 @@ class FirestorePetRemoteDataSource @Inject constructor(
     }
 
     override suspend fun getPet(petId: String): PetDto? =
-        db.collection("pets").document(petId).get().await().toObject(PetDto::class.java)
+        db.collection(PetKeys.PETS).document(petId).get().await().toObject(PetDto::class.java)
 
     override suspend fun upsertPet(petId: String, dto: PetDto) {
-        db.collection("pets").document(petId).set(dto).await()
+        db.collection(PetKeys.PETS).document(petId).set(dto).await()
     }
 
     override suspend fun updatePetStats(
@@ -69,7 +69,7 @@ class FirestorePetRemoteDataSource @Inject constructor(
         happiness: Int,
         updatedAt: Long
     ) {
-        db.collection("pets").document(petId).update(
+        db.collection(PetKeys.PETS).document(petId).update(
             mapOf(
                 PetKeys.STATS_HUNGER to hunger,
                 PetKeys.STATS_ENERGY to energy,
@@ -86,17 +86,17 @@ class FirestorePetRemoteDataSource @Inject constructor(
         deathCause: String?,
         updatedAt: Long
     ) {
-        db.collection("pets").document(petId).update(
+        db.collection(PetKeys.PETS).document(petId).update(
             mapOf(
                 PetKeys.LIFE_STATUS to status,
-                PetKeys.LIFE_DEATH_STATUS to deathCause,
+                PetKeys.LIFE_DEATH_CAUSE to deathCause,
                 PetKeys.STATS_UPDATED_AT to updatedAt
             )
         ).await()
     }
 
     override suspend fun updatePetPairId(petId: String, pairId: String?, updatedAt: Long) {
-        db.collection("pets").document(petId).update(
+        db.collection(PetKeys.PETS).document(petId).update(
             mapOf(
                 PetKeys.PROFILE_CURRENT_PAIR_ID to pairId,
                 PetKeys.STATS_UPDATED_AT to updatedAt
@@ -105,7 +105,7 @@ class FirestorePetRemoteDataSource @Inject constructor(
     }
 
     override suspend fun updatePetName(petId: String, name: String, updatedAt: Long) {
-        db.collection("pets").document(petId).update(
+        db.collection(PetKeys.PETS).document(petId).update(
             mapOf(
                 PetKeys.PROFILE_NAME to name,
                 PetKeys.STATS_UPDATED_AT to updatedAt
@@ -114,11 +114,11 @@ class FirestorePetRemoteDataSource @Inject constructor(
     }
 
     override suspend fun deletePet(petId: String) {
-        db.collection("pets").document(petId).delete().await()
+        db.collection(PetKeys.PETS).document(petId).delete().await()
     }
 
     override suspend fun getPetsByOwner(ownerId: String): List<Pair<String, PetDto>> {
-        val snapshot = db.collection("pets")
+        val snapshot = db.collection(PetKeys.PETS)
             .whereEqualTo(PetKeys.PROFILE_OWNER_USER_ID, ownerId)
             .get()
             .await()

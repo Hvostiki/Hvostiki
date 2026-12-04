@@ -7,32 +7,33 @@ import androidx.room.PrimaryKey
 import com.bobryanskiy.hvostiki.core.domain.model.DeathCause
 import com.bobryanskiy.hvostiki.core.domain.model.PetLifeStatus
 import com.bobryanskiy.hvostiki.core.domain.model.SyncStatus
+import com.bobryanskiy.hvostiki.data.remote.PetKeys
 
 @Entity(
-    tableName = "pets",
+    tableName = PetKeys.PETS,
     indices = [
-        Index("owner_user_id"),
-        Index("current_pair_id"),
-        Index("sync_status"),
-        Index("updated_at")
+        Index(PetKeys.PROFILE_OWNER_USER_ID),
+        Index(PetKeys.PROFILE_CURRENT_PAIR_ID),
+        Index(PetKeys.SYNC_STATUS),
+        Index(PetKeys.STATS_UPDATED_AT)
     ]
 )
 data class PetEntity(
     @PrimaryKey val id: String,
-    @ColumnInfo(name = "name") val name: String,
-    @ColumnInfo(name = "owner_user_id") val ownerUserId: String?,
-    @ColumnInfo(name = "current_pair_id") val currentPairId: String?,
-    @ColumnInfo(name = "created_at") val createdAt: Long,
-    @ColumnInfo(name = "abandoned_at") val abandonedAt: Long?,
+    @ColumnInfo(name = PetKeys.PROFILE_NAME) val name: String,
+    @ColumnInfo(name = PetKeys.PROFILE_OWNER_USER_ID) val ownerUserId: String?,
+    @ColumnInfo(name = PetKeys.PROFILE_CURRENT_PAIR_ID) val currentPairId: String?,
+    @ColumnInfo(name = PetKeys.PROFILE_CREATED_AT) val createdAt: Long,
+    @ColumnInfo(name = PetKeys.PROFILE_ABANDONED_AT) val abandonedAt: Long?,
 
-    @ColumnInfo(name = "life_status") val lifeStatus: PetLifeStatus,
-    @ColumnInfo(name = "death_cause") val deathCause: DeathCause?,
+    @ColumnInfo(name = PetKeys.LIFE_STATUS) val lifeStatus: PetLifeStatus,
+    @ColumnInfo(name = PetKeys.LIFE_DEATH_CAUSE) val deathCause: DeathCause?,
 
-    @ColumnInfo(name = "hunger") val hunger: Int,
-    @ColumnInfo(name = "energy") val energy: Int,
-    @ColumnInfo(name = "cleanliness") val cleanliness: Int,
-    @ColumnInfo(name = "happiness") val happiness: Int,
+    @ColumnInfo(name = PetKeys.STATS_HUNGER) val hunger: Int,
+    @ColumnInfo(name = PetKeys.STATS_ENERGY) val energy: Int,
+    @ColumnInfo(name = PetKeys.STATS_CLEANLINESS) val cleanliness: Int,
+    @ColumnInfo(name = PetKeys.STATS_HAPPINESS) val happiness: Int,
 
-    @ColumnInfo(name = "updated_at") val updatedAt: Long,
-    @ColumnInfo(name = "sync_status") val syncStatus: SyncStatus = SyncStatus.SYNCED
+    @ColumnInfo(name = PetKeys.STATS_UPDATED_AT) val updatedAt: Long,
+    @ColumnInfo(name = PetKeys.SYNC_STATUS) val syncStatus: SyncStatus = SyncStatus.SYNCED
 )

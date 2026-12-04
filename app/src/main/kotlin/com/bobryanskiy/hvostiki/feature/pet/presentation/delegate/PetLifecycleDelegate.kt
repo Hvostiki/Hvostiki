@@ -1,7 +1,6 @@
 package com.bobryanskiy.hvostiki.feature.pet.presentation.delegate
 
 import com.bobryanskiy.hvostiki.core.domain.model.Pet
-import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.bobryanskiy.hvostiki.feature.pet.domain.PetRepository
 import com.bobryanskiy.hvostiki.feature.pet.domain.usecase.HandlePetDeathUseCase
 import com.bobryanskiy.hvostiki.feature.pet.domain.usecase.ObservePetWithDecayUseCase
@@ -24,12 +23,10 @@ class PetLifecycleDelegate @Inject constructor(
     private val observePetWithDecayUseCase: ObservePetWithDecayUseCase,
     private val handlePetDeathUseCase: HandlePetDeathUseCase,
     private val accessController: PetAccessController,
-    private val notificationsCoordinator: PetNotificationsCoordinator,
-    private val logger: AppLogger
+    private val notificationsCoordinator: PetNotificationsCoordinator
 ) {
 
     companion object {
-        private const val TAG = "PetLifecycleDelegate"
         private const val LIFE_STATE_CHECK_INTERVAL = 30_000L
     }
 

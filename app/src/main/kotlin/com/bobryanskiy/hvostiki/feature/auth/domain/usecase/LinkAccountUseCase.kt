@@ -35,7 +35,6 @@ class LinkAccountUseCase @Inject constructor(
 
     companion object {
         private const val TAG = "LinkAccount"
-        private const val AUTO_RESOLVE_THRESHOLD_MS = 60_000L
     }
 
     suspend operator fun invoke(): PetResult<LinkAccountResult> {
@@ -123,25 +122,6 @@ class LinkAccountUseCase @Inject constructor(
             petRepository.savePet(
                 pet.copy(profile = pet.profile.copy(ownerUserId = currentUserId))
             )
-        }
-    }
-
-    private suspend fun migrateOwnerForAllLocalPets(currentUserId: String) {
-        val allLocalPets = petRepository.getAllActivePets().getOrNull() ?: emptyList()
-        val petsNeedingMigration = allLocalPets.filter { it.profile.ownerUserId == null }
-
-        if (petsNeedingMigration.isEmpty()) {
-            logger.d(TAG, "No pets need owner migration")
-            return
-        }
-
-        logger.d(TAG, "Migrating owner for ${petsNeedingMigration.size} pets")
-
-        petsNeedingMigration.forEach { pet ->
-            val updatedPet = pet.copy(
-                profile = pet.profile.copy(ownerUserId = currentUserId)
-            )
-            petRepository.savePet(updatedPet)
         }
     }
 }

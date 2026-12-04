@@ -1,3 +1,7 @@
+@file:Suppress("unused", "unused", "unused", "unused", "unused", "unused", "unused", "unused",
+    "unused", "unused", "unused", "unused", "unused", "unused", "unused", "unused"
+)
+
 package com.bobryanskiy.hvostiki.feature.auth.presentation
 
 import androidx.lifecycle.ViewModel
@@ -33,6 +37,9 @@ sealed class AuthUiState {
     ) : AuthUiState()
 }
 
+@Suppress("unused", "unused", "unused", "unused", "unused", "unused", "unused", "unused", "unused",
+    "unused", "unused", "unused", "unused", "unused", "unused", "unused"
+)
 @HiltViewModel
 class AuthViewModel @Inject constructor(
     private val authRepository: AuthRepository,
@@ -47,7 +54,6 @@ class AuthViewModel @Inject constructor(
     val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
 
     private val _linkConflict = MutableStateFlow<Pair<Pet, Pet>?>(null)
-    val linkConflict: StateFlow<Pair<Pet, Pet>?> = _linkConflict.asStateFlow()
 
     companion object {
         private const val TAG = "AuthVM"

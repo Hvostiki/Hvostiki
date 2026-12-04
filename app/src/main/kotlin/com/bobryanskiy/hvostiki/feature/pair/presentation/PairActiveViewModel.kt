@@ -119,6 +119,12 @@ class PairActiveViewModel @Inject constructor(
         }
     }
 
+    fun retry() {
+        pairJob?.cancel()
+        _uiState.value = PairActiveUiState.Loading
+        observePair()
+    }
+
     fun endSession() {
         val callerId = userRepository.getCurrentUserId() ?: return
         viewModelScope.launch {

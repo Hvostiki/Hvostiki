@@ -10,6 +10,7 @@ import com.bobryanskiy.hvostiki.core.domain.result.PairResult
 import com.bobryanskiy.hvostiki.core.domain.util.Clock
 import com.bobryanskiy.hvostiki.core.domain.util.NameLimits
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
+import com.bobryanskiy.hvostiki.data.remote.PairKeys
 import com.bobryanskiy.hvostiki.feature.auth.domain.UserRepository
 import com.bobryanskiy.hvostiki.feature.pair.data.mapper.toDomain
 import com.bobryanskiy.hvostiki.feature.pair.data.remote.FirestorePairRemoteDataSource
@@ -51,8 +52,8 @@ class PairRepositoryImpl @Inject constructor(
         remote.observePendingRequests(pairId)
             .map { list ->
                 list.mapNotNull { map ->
-                    val guestId = map["guest_id"] as? String ?: return@mapNotNull null
-                    val requestedAt = (map["requested_at"] as? Timestamp)
+                    val guestId = map[PairKeys.PENDING_REQUEST_GUEST_ID] as? String ?: return@mapNotNull null
+                    val requestedAt = (map[PairKeys.PENDING_REQUEST_REQUESTED_AT] as? Timestamp)
                         ?.toDate()?.time ?: clock.currentTimeMillis()
                     PendingRequest(guestId = guestId, requestedAt = requestedAt)
                 }
@@ -67,7 +68,7 @@ class PairRepositoryImpl @Inject constructor(
         pairName: String,
         petId: String
     ): PairResult<PetPair> = try {
-        val pairId = remote.generateDocumentId("pairs")
+        val pairId = remote.generateDocumentId(PairKeys.PAIRS)
         val now = clock.currentTimeMillis()
         val config = balanceConfigRepository.get()
 
@@ -113,7 +114,7 @@ class PairRepositoryImpl @Inject constructor(
     }
 
     override suspend fun findPairByInviteKey(inviteKey: String): PairResult<PetPair> = try {
-        val (pairId, dto) = remote.findPairByInviteKey(inviteKey)
+        val [pairId, dto] = remote.findPairByInviteKey(inviteKey)
             ?: return DomainResult.Failure(PairError.PairNotFound)
 
         val pair = dto.toDomain(pairId)
@@ -239,7 +240,7 @@ class PairRepositoryImpl @Inject constructor(
 
     override suspend fun getPairsWhereHost(uid: String): PairResult<List<PetPair>> = try {
         DomainResult.Success(
-            remote.getPairsByUserId1(uid).map { (id, dto) -> dto.toDomain(id) }
+            remote.getPairsByUserId1(uid).map { [id, dto] -> dto.toDomain(id) }
         )
     } catch (e: Throwable) {
         if (e is CancellationException) throw e
@@ -249,7 +250,7 @@ class PairRepositoryImpl @Inject constructor(
 
     override suspend fun getPairsWhereGuest(uid: String): PairResult<List<PetPair>> = try {
         DomainResult.Success(
-            remote.getPairsByUserId2(uid).map { (id, dto) -> dto.toDomain(id) }
+            remote.getPairsByUserId2(uid).map { [id, dto] -> dto.toDomain(id) }
         )
     } catch (e: Throwable) {
         if (e is CancellationException) throw e
@@ -259,7 +260,7 @@ class PairRepositoryImpl @Inject constructor(
 
     override suspend fun getPairsWherePendingGuest(uid: String): PairResult<List<PetPair>> = try {
         DomainResult.Success(
-            remote.getPairsByPendingGuest(uid).map { (id, dto) -> dto.toDomain(id) }
+            remote.getPairsByPendingGuest(uid).map { [id, dto] -> dto.toDomain(id) }
         )
     } catch (e: Throwable) {
         if (e is CancellationException) throw e

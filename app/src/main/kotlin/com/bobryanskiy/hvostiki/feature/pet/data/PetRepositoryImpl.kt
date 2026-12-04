@@ -251,7 +251,7 @@ class PetRepositoryImpl @Inject constructor(
 
     override suspend fun syncPetsForOwner(ownerId: String): PetResult<List<Pet>> = execute {
         val pairs: List<Pair<String, PetDto>> = remote.getPetsByOwner(ownerId)
-        val entities = pairs.map { (id, dto) -> dto.toEntity(id).copy(syncStatus = SyncStatus.SYNCED) }
+        val entities = pairs.map { [id, dto] -> dto.toEntity(id).copy(syncStatus = SyncStatus.SYNCED) }
         entities.forEach { local.savePet(it) }
         entities.map { it.toDomain() }
     }
@@ -302,17 +302,6 @@ class PetRepositoryImpl @Inject constructor(
                 local.markSynced(petId)
             } catch (e: Exception) {
                 logger.w(TAG, "Remote updateStats failed", e)
-            }
-        }
-    }
-
-    private fun scheduleLifeStateSync(petId: String, status: String, deathCause: String?, updatedAt: Long) {
-        syncScope.launch {
-            try {
-                remote.updatePetLifeState(petId, status, deathCause, updatedAt)
-                local.markSynced(petId)
-            } catch (e: Exception) {
-                logger.w(TAG, "Remote updateLifeState failed", e)
             }
         }
     }

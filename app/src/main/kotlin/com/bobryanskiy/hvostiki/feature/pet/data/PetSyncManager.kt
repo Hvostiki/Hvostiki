@@ -91,17 +91,17 @@ class PetSyncManager @Inject constructor(
         var transientFailures = 0
         var permanentFailures = 0
 
-        for (entity in pendingPets) {
-            when (val result = syncSinglePet(entity.id, entity.updatedAt)) {
+        for ((id) in pendingPets) {
+            when (val result = syncSinglePet(id)) {
                 is DomainResult.Success -> successCount++
                 is DomainResult.Failure -> when (val error = result.error) {
                     is SyncError.PermanentError -> {
                         permanentFailures++
-                        logger.e(TAG, "Permanent sync failure for ${entity.id}: ${error.reason}")
+                        logger.e(TAG, "Permanent sync failure for $id: ${error.reason}")
                     }
                     else -> {
                         transientFailures++
-                        logger.w(TAG, "Sync failed for pet ${entity.id}: $error")
+                        logger.w(TAG, "Sync failed for pet $id: $error")
                     }
                 }
             }
@@ -116,7 +116,7 @@ class PetSyncManager @Inject constructor(
         }
     }
 
-    private suspend fun syncSinglePet(petId: String, localTimestamp: Long): DomainResult<Unit, SyncError> {
+    private suspend fun syncSinglePet(petId: String): DomainResult<Unit, SyncError> {
         var retryDelay = INITIAL_RETRY_DELAY_MS
 
         repeat(MAX_RETRIES) { attempt ->

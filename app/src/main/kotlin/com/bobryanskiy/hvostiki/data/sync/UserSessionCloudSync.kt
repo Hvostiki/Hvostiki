@@ -55,7 +55,7 @@ class UserSessionCloudSync @Inject constructor(
                 }
                 .collect { triple ->
                     if (triple == null) return@collect
-                    val (uid, petId, pairId) = triple
+                    val [uid, petId, pairId] = triple
                     runCatching { userRepository.updateUserSession(uid, petId, pairId) }
                         .onFailure { logger.w(TAG, "Session sync failed for $uid", it) }
                 }

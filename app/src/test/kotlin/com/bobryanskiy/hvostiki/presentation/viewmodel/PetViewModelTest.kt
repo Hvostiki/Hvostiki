@@ -5,7 +5,6 @@ import com.bobryanskiy.hvostiki.core.domain.model.PetAction
 import com.bobryanskiy.hvostiki.feature.pet.presentation.PairButtonState
 import com.bobryanskiy.hvostiki.feature.pet.presentation.PetUiState
 import com.bobryanskiy.hvostiki.feature.pet.presentation.PetViewModel
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals

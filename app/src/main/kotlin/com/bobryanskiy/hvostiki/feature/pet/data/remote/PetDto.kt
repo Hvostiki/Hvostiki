@@ -1,5 +1,6 @@
 package com.bobryanskiy.hvostiki.feature.pet.data.remote
 
+import com.bobryanskiy.hvostiki.data.remote.PetKeys
 import com.google.firebase.firestore.PropertyName
 
 /**
@@ -10,36 +11,51 @@ import com.google.firebase.firestore.PropertyName
  * Реальные начальные значения задаются в CreatePetUseCase через GameBalanceConfig.
  */
 data class PetDto(
-    @get:PropertyName("profile") @set:PropertyName("profile") var profile: ProfileDto? = null,
-    @get:PropertyName("stats") @set:PropertyName("stats") var stats: StatsDto? = null,
-    @get:PropertyName("life_state") @set:PropertyName("life_state") var lifeState: LifeStateDto? = null
+    @get:PropertyName(PetKeys.PROFILE) @set:PropertyName(PetKeys.PROFILE)
+    var profile: ProfileDto? = null,
+    @get:PropertyName(PetKeys.STATS) @set:PropertyName(PetKeys.STATS)
+    var stats: StatsDto? = null,
+    @get:PropertyName(PetKeys.LIFE_STATE) @set:PropertyName(PetKeys.LIFE_STATE)
+    var lifeState: LifeStateDto? = null
 ) {
     constructor() : this(null, null, null)
 }
 
 data class ProfileDto(
-    @get:PropertyName("name") @set:PropertyName("name") var name: String = "",
-    @get:PropertyName("owner_user_id") @set:PropertyName("owner_user_id") var ownerUserId: String? = null,
-    @get:PropertyName("current_pair_id") @set:PropertyName("current_pair_id") var currentPairId: String? = null,
-    @get:PropertyName("created_at") @set:PropertyName("created_at") var createdAt: Long = 0L,
-    @get:PropertyName("abandoned_at") @set:PropertyName("abandoned_at") var abandonedAt: Long? = null
+    @get:PropertyName(PetKeys.PROFILE_NAME) @set:PropertyName(PetKeys.PROFILE_NAME)
+    var name: String = "",
+    @get:PropertyName(PetKeys.PROFILE_OWNER_USER_ID) @set:PropertyName(PetKeys.PROFILE_OWNER_USER_ID)
+    var ownerUserId: String? = null,
+    @get:PropertyName(PetKeys.PROFILE_CURRENT_PAIR_ID) @set:PropertyName(PetKeys.PROFILE_CURRENT_PAIR_ID)
+    var currentPairId: String? = null,
+    @get:PropertyName(PetKeys.PROFILE_CREATED_AT) @set:PropertyName(PetKeys.PROFILE_CREATED_AT)
+    var createdAt: Long = 0L,
+    @get:PropertyName(PetKeys.PROFILE_ABANDONED_AT) @set:PropertyName(PetKeys.PROFILE_ABANDONED_AT)
+    var abandonedAt: Long? = null
 ) {
     constructor() : this("", null, null, 0L, null)
 }
 
 data class StatsDto(
-    @get:PropertyName("hunger") @set:PropertyName("hunger") var hunger: Int = 80,
-    @get:PropertyName("energy") @set:PropertyName("energy") var energy: Int = 80,
-    @get:PropertyName("cleanliness") @set:PropertyName("cleanliness") var cleanliness: Int = 80,
-    @get:PropertyName("happiness") @set:PropertyName("happiness") var happiness: Int = 80,
-    @get:PropertyName("updated_at") @set:PropertyName("updated_at") var updatedAt: Long = 0L
+    @get:PropertyName(PetKeys.STATS_HUNGER) @set:PropertyName(PetKeys.STATS_HUNGER)
+    var hunger: Int = 80,
+    @get:PropertyName(PetKeys.STATS_ENERGY) @set:PropertyName(PetKeys.STATS_ENERGY)
+    var energy: Int = 80,
+    @get:PropertyName(PetKeys.STATS_CLEANLINESS) @set:PropertyName(PetKeys.STATS_CLEANLINESS)
+    var cleanliness: Int = 80,
+    @get:PropertyName(PetKeys.STATS_HAPPINESS) @set:PropertyName(PetKeys.STATS_HAPPINESS)
+    var happiness: Int = 80,
+    @get:PropertyName(PetKeys.STATS_UPDATED_AT) @set:PropertyName(PetKeys.STATS_UPDATED_AT)
+    var updatedAt: Long = 0L
 ) {
     constructor() : this(80, 80, 80, 80, 0L)
 }
 
 data class LifeStateDto(
-    @get:PropertyName("life_status") @set:PropertyName("life_status") var lifeStatus: String = "NORMAL",
-    @get:PropertyName("death_cause") @set:PropertyName("death_cause") var deathCause: String? = null
+    @get:PropertyName(PetKeys.LIFE_STATUS) @set:PropertyName(PetKeys.LIFE_STATUS)
+    var lifeStatus: String = "NORMAL",
+    @get:PropertyName(PetKeys.LIFE_DEATH_CAUSE) @set:PropertyName(PetKeys.LIFE_DEATH_CAUSE)
+    var deathCause: String? = null
 ) {
     constructor() : this("NORMAL", null)
 }
