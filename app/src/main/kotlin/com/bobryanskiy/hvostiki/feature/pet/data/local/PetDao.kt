@@ -6,36 +6,33 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import com.bobryanskiy.hvostiki.core.domain.model.DeathCause
 import com.bobryanskiy.hvostiki.core.domain.model.PetLifeStatus
+import com.bobryanskiy.hvostiki.core.domain.model.SyncStatus
 import kotlinx.coroutines.flow.Flow
 
 /**
  * DAO для таблицы pets.
- *
- * ВАЖНО: SQL-литералы 'PENDING' / 'SYNCED' / 'DEAD' / 'ESCAPED'
- * должны совпадать с enum.name (см. Converters).
- * Не менять литералы без синхронизации с enum.
- */
+**/
 @Dao
 interface PetDao {
 
-    @Query("SELECT * FROM pets WHERE id = :petId LIMIT 1")
+    @Query("SELECT * FROM ${PetColumns.PETS} WHERE ${PetColumns.ID} = :petId LIMIT 1")
     fun observePet(petId: String): Flow<PetEntity?>
 
-    @Query("SELECT * FROM pets WHERE id = :petId LIMIT 1")
+    @Query("SELECT * FROM ${PetColumns.PETS} WHERE ${PetColumns.ID} = :petId LIMIT 1")
     suspend fun getPet(petId: String): PetEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun savePet(pet: PetEntity)
 
     @Query("""
-        UPDATE pets SET 
-            hunger = :hunger, 
-            energy = :energy, 
-            cleanliness = :cleanliness, 
-            happiness = :happiness, 
-            updated_at = :timestamp, 
-            sync_status = 'PENDING' 
-        WHERE id = :petId
+        UPDATE ${PetColumns.PETS} SET 
+            ${PetColumns.HUNGER} = :hunger, 
+            ${PetColumns.ENERGY} = :energy, 
+            ${PetColumns.CLEANLINESS} = :cleanliness, 
+            ${PetColumns.HAPPINESS} = :happiness, 
+            ${PetColumns.UPDATED_AT} = :timestamp, 
+            ${PetColumns.SYNC_STATUS} = :syncStatus
+        WHERE ${PetColumns.ID} = :petId
     """)
     suspend fun updateStats(
         petId: String,
@@ -43,72 +40,71 @@ interface PetDao {
         energy: Int,
         cleanliness: Int,
         happiness: Int,
-        timestamp: Long
+        timestamp: Long,
+        syncStatus: SyncStatus
     )
 
     @Query("""
-        UPDATE pets SET 
-            life_status = :status,
-            death_cause = :deathCause,
-            updated_at = :timestamp, 
-            sync_status = 'PENDING'
-        WHERE id = :petId
+        UPDATE ${PetColumns.PETS} SET 
+            ${PetColumns.LIFE_STATUS} = :status,
+            ${PetColumns.DEATH_CAUSE} = :deathCause,
+            ${PetColumns.UPDATED_AT} = :timestamp, 
+            ${PetColumns.SYNC_STATUS} = :syncStatus
+        WHERE ${PetColumns.ID} = :petId
     """)
     suspend fun updateLifeState(
         petId: String,
         status: PetLifeStatus,
         deathCause: DeathCause?,
-        timestamp: Long
+        timestamp: Long,
+        syncStatus: SyncStatus
     )
 
     @Query("""
-        UPDATE pets SET 
-            current_pair_id = :pairId, 
-            updated_at = :timestamp, 
-            sync_status = 'PENDING' 
-        WHERE id = :petId
+        UPDATE ${PetColumns.PETS} SET 
+            ${PetColumns.CURRENT_PAIR_ID} = :pairId, 
+            ${PetColumns.UPDATED_AT} = :timestamp, 
+            ${PetColumns.SYNC_STATUS} = :syncStatus
+        WHERE ${PetColumns.ID} = :petId
     """)
-    suspend fun updatePairId(petId: String, pairId: String?, timestamp: Long)
+    suspend fun updatePairId(petId: String, pairId: String?, timestamp: Long, syncStatus: SyncStatus)
 
     @Query("""
-        UPDATE pets SET 
-            name = :name, 
-            updated_at = :timestamp, 
-            sync_status = 'PENDING' 
-        WHERE id = :petId
+        UPDATE ${PetColumns.PETS} SET 
+            ${PetColumns.NAME} = :name, 
+            ${PetColumns.UPDATED_AT} = :timestamp, 
+            ${PetColumns.SYNC_STATUS} = :syncStatus 
+        WHERE ${PetColumns.ID} = :petId
     """)
-    suspend fun updateName(petId: String, name: String, timestamp: Long)
+    suspend fun updateName(petId: String, name: String, timestamp: Long, syncStatus: SyncStatus)
 
-    @Query("UPDATE pets SET sync_status = 'SYNCED' WHERE id = :petId")
-    suspend fun markSynced(petId: String)
+    @Query("UPDATE ${PetColumns.PETS} SET ${PetColumns.SYNC_STATUS} = :syncStatus WHERE ${PetColumns.ID} = :petId")
+    suspend fun setSyncStatus(petId: String, syncStatus: SyncStatus)
 
-    @Query("UPDATE pets SET sync_status = 'PENDING' WHERE sync_status = 'SYNCED'")
-    suspend fun markAllPending()
+    @Query("UPDATE ${PetColumns.PETS} SET ${PetColumns.SYNC_STATUS} = :syncStatusTo WHERE ${PetColumns.SYNC_STATUS} = :syncStatusFrom")
+    suspend fun markAll(syncStatusFrom: SyncStatus, syncStatusTo: SyncStatus): Int
 
-    @Query("UPDATE pets SET sync_status = 'PENDING' WHERE id = :petId")
-    suspend fun markPending(petId: String)
+    @Query("SELECT * FROM ${PetColumns.PETS} WHERE ${PetColumns.SYNC_STATUS} = :syncStatus")
+    suspend fun getPetsWithStatus(syncStatus: SyncStatus): List<PetEntity>
 
-    @Query("SELECT * FROM pets WHERE sync_status = 'PENDING'")
-    suspend fun getPendingPets(): List<PetEntity>
-
-    @Query("SELECT * FROM pets WHERE owner_user_id = :ownerId")
+    @Query("SELECT * FROM ${PetColumns.PETS} WHERE ${PetColumns.OWNER_USER_ID} = :ownerId")
     suspend fun getPetsByOwner(ownerId: String): List<PetEntity>
 
-    @Query("SELECT * FROM pets WHERE life_status != 'DEAD' AND life_status != 'ESCAPED'")
-    suspend fun getAllActivePets(): List<PetEntity>
+    @Query("SELECT * FROM ${PetColumns.PETS} WHERE ${PetColumns.LIFE_STATUS} = :status")
+    suspend fun getPetsByLifeStatus(status: PetLifeStatus): List<PetEntity>
 
     @Query("""
-        UPDATE pets SET 
-            owner_user_id = :newOwnerId,
-            updated_at = :timestamp, 
-            sync_status = 'PENDING'
+        UPDATE ${PetColumns.PETS} SET 
+            ${PetColumns.OWNER_USER_ID} = :newOwnerId,
+            ${PetColumns.UPDATED_AT} = :timestamp, 
+            ${PetColumns.SYNC_STATUS} = :syncStatus
         WHERE owner_user_id = :oldOwnerId OR owner_user_id IS NULL
     """)
-    suspend fun migrateOwnerUserId(oldOwnerId: String?, newOwnerId: String, timestamp: Long)
+    suspend fun migrateOwnerUserId(oldOwnerId: String?, newOwnerId: String, timestamp: Long, syncStatus: SyncStatus)
 
-    @Query("DELETE FROM pets WHERE id = :petId")
+    @Query("DELETE FROM ${PetColumns.PETS} WHERE ${PetColumns.ID} = :petId")
     suspend fun deletePet(petId: String)
 
-    @Query("DELETE FROM pets")
+    @Query("DELETE FROM ${PetColumns.PETS}")
     suspend fun deleteAll()
 }

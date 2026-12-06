@@ -11,7 +11,6 @@ class RejectJoinRequestUseCase @Inject constructor(
 ) {
     suspend operator fun invoke(
         pairId: String,
-        guestId: String,
         callerId: String
     ): PairResult<Unit> {
         if (pairId.isBlank() || callerId.isBlank()) {
@@ -27,6 +26,6 @@ class RejectJoinRequestUseCase @Inject constructor(
             return DomainResult.Failure(PairError.CreatorOnly)
         }
 
-        return pairRepository.rejectJoinRequest(pairId, guestId, callerId)
+        return pairRepository.rejectJoinRequest(pairId)
     }
 }

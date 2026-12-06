@@ -161,7 +161,7 @@
     <string name="regenerate_code">Сгенерировать новый код</string>
 
     <string name="join_requests_title">Запросы на вступление:</string>
-    <string name="key_expired_message">Срок действия истёк. Создайте новую пару.</string>
+    <string name="key_expired_message">Новые подключения закрыты, но существующие заявки можно одобрить</string>
 
     <string name="wants_to_join">Хочет присоединиться</string>
 

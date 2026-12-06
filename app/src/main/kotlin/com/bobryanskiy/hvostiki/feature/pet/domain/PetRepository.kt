@@ -22,6 +22,7 @@ interface PetRepository {
     suspend fun deletePet(petId: String): PetResult<Unit>
     suspend fun deletePetLocal(petId: String): PetResult<Unit>
     suspend fun clearLocalPets(): PetResult<Unit>
+    suspend fun petExistsRemotely(petId: String): PetResult<Boolean>
 
     suspend fun syncPetsForOwner(ownerId: String): PetResult<List<Pet>>
     suspend fun syncPetById(petId: String): PetResult<Pet>

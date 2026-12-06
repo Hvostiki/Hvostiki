@@ -20,11 +20,11 @@ interface PairRepository {
     suspend fun updatePairName(pairId: String, newName: String): PairResult<Unit>
 
     suspend fun requestJoin(pairId: String, guestId: String): PairResult<Unit>
-    suspend fun acceptJoinRequest(pairId: String, guestId: String, callerId: String): PairResult<Unit>
-    suspend fun rejectJoinRequest(pairId: String, guestId: String, callerId: String): PairResult<Unit>
+    suspend fun acceptJoinRequest(pairId: String, guestId: String): PairResult<Unit>
+    suspend fun rejectJoinRequest(pairId: String): PairResult<Unit>
     suspend fun cancelJoinRequest(pairId: String, guestId: String): PairResult<Unit>
     suspend fun leaveSession(pairId: String, userId: String): PairResult<Unit>
     suspend fun endSession(pairId: String, callerId: String): PairResult<Unit>
-    suspend fun kickPartner(pairId: String, callerId: String): PairResult<Unit>
+    suspend fun kickPartner(pairId: String): PairResult<Unit>
     suspend fun deletePair(pairId: String): PairResult<Unit>
 }

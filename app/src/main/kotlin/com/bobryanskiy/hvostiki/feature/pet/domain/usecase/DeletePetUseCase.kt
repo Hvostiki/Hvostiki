@@ -28,7 +28,7 @@ class DeletePetUseCase @Inject constructor(
         val pet = petRepository.getPetById(petId).getOrNull()
             ?: return DomainResult.Failure(PetError.PetNotFound)
         if (pet.profile.ownerUserId != callerId) {
-            return DomainResult.Failure(PetError.NotAuthenticated)
+            return DomainResult.Failure(PetError.ActionBlocked)
         }
 
         val pairId = pet.profile.currentPairId

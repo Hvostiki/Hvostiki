@@ -8,6 +8,7 @@ interface UserRemoteDataSource {
     suspend fun userExists(uid: String): Boolean
     suspend fun createUser(uid: String, dto: UserDto)
     suspend fun updateSession(uid: String, petId: String?, pairId: String?)
+    suspend fun updateActivePet(uid: String, petId: String?)
     suspend fun updateNickname(uid: String, nickname: String)
     suspend fun getNickname(uid: String): String?
     suspend fun deleteUser(uid: String)

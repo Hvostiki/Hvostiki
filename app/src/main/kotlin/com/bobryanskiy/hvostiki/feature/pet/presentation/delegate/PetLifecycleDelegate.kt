@@ -1,15 +1,12 @@
 package com.bobryanskiy.hvostiki.feature.pet.presentation.delegate
 
 import com.bobryanskiy.hvostiki.core.domain.model.Pet
-import com.bobryanskiy.hvostiki.feature.pet.domain.PetRepository
 import com.bobryanskiy.hvostiki.feature.pet.domain.usecase.HandlePetDeathUseCase
 import com.bobryanskiy.hvostiki.feature.pet.domain.usecase.ObservePetWithDecayUseCase
-import com.bobryanskiy.hvostiki.feature.pet.presentation.coordinator.PetAccessController
 import com.bobryanskiy.hvostiki.feature.pet.presentation.coordinator.PetNotificationsCoordinator
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.isActive
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
@@ -19,27 +16,13 @@ import kotlin.time.Duration.Companion.milliseconds
  * Тонкая связка: бизнес-логика в UseCases, алармы в координаторе.
  */
 class PetLifecycleDelegate @Inject constructor(
-    private val petRepository: PetRepository,
     private val observePetWithDecayUseCase: ObservePetWithDecayUseCase,
     private val handlePetDeathUseCase: HandlePetDeathUseCase,
-    private val accessController: PetAccessController,
     private val notificationsCoordinator: PetNotificationsCoordinator
 ) {
 
     companion object {
         private const val LIFE_STATE_CHECK_INTERVAL = 30_000L
-    }
-
-    suspend fun verifyOwnership(petId: String) {
-        petRepository.observePet(petId)
-            .take(1)
-            .collect { pet ->
-                pet?.let { accessController.ensureAccess(it) }
-            }
-    }
-
-    suspend fun ensureAccess(pet: Pet) {
-        accessController.ensureAccess(pet)
     }
 
     /**

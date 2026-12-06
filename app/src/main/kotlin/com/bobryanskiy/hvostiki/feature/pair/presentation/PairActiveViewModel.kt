@@ -14,6 +14,7 @@ import com.bobryanskiy.hvostiki.feature.pair.domain.usecase.KickPartnerUseCase
 import com.bobryanskiy.hvostiki.feature.pair.domain.usecase.LeaveSessionUseCase
 import com.bobryanskiy.hvostiki.core.domain.error.toUiErrorStringRes
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
+import com.bobryanskiy.hvostiki.feature.pair.domain.usecase.ObservePairWithPetCheckUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,6 +34,7 @@ sealed interface PairActiveUiState {
         val partnerNickname: String?
     ) : PairActiveUiState
     data object Ended : PairActiveUiState
+    data class Reopened(val pairId: String) : PairActiveUiState
     data class Error(@param:StringRes val messageResId: Int) : PairActiveUiState
 }
 
@@ -44,6 +46,7 @@ class PairActiveViewModel @Inject constructor(
     private val endSessionUseCase: EndSessionUseCase,
     private val kickPartnerUseCase: KickPartnerUseCase,
     private val leaveSessionUseCase: LeaveSessionUseCase,
+    private val observePairWithPetCheckUseCase: ObservePairWithPetCheckUseCase,
     private val logger: AppLogger
 ) : ViewModel() {
 
@@ -63,32 +66,36 @@ class PairActiveViewModel @Inject constructor(
 
     private fun observePair() {
         pairJob = viewModelScope.launch {
-            pairRepository.observePair(pairId)
+            observePairWithPetCheckUseCase(pairId)
                 .catch { e ->
-                    logger.w(TAG, "observePair failed for %pairId", e)
-                    _uiState.value = PairActiveUiState.Error(R.string.error_unknown)
+                    logger.w(TAG, "observePair failed for $pairId", e)
+                    _uiState.value = PairActiveUiState.Error(R.string.error_pair_network)
                 }
                 .collect { pair ->
+                    if (pair == null) {
+                        _uiState.value = PairActiveUiState.Ended
+                        return@collect
+                    }
+                    val currentUserId = userRepository.getCurrentUserId() ?: return@collect
+                    val partnerId = if (pair.userId1 == currentUserId) pair.userId2 else pair.userId1
+                    if (partnerId != null && _partnerNickname.value == null) {
+                        _partnerNickname.value = userRepository.getUserNickname(partnerId).getOrNull()
+                    }
                     when {
-                        pair == null -> {
-                            _uiState.value = PairActiveUiState.Error(R.string.error_pair_not_found)
-                        }
-                        pair.status != PairStatus.ACTIVE -> {
-                            _uiState.value = PairActiveUiState.Ended
-                        }
-                        else -> {
-                            val currentUserId = userRepository.getCurrentUserId()
-                            val partnerId = if (pair.userId1 == currentUserId) pair.userId2 else pair.userId1
-                            if (partnerId != null && _partnerNickname.value == null) {
-                                _partnerNickname.value = userRepository.getUserNickname(partnerId).getOrNull()
-                            }
+                        pair.status == PairStatus.ACTIVE -> {
                             _uiState.value = PairActiveUiState.Content(
                                 pairId = pair.id,
                                 pairName = pair.name,
                                 isCreator = pair.userId1 == currentUserId,
                                 partnerId = partnerId,
-                                partnerNickname = partnerNickname.value
+                                partnerNickname = _partnerNickname.value
                             )
+                        }
+                        pair.status == PairStatus.ENDED || pair.userId1 != currentUserId -> {
+                            _uiState.value = PairActiveUiState.Ended
+                        }
+                        else -> {
+                            _uiState.value = PairActiveUiState.Reopened(pair.id)
                         }
                     }
                 }

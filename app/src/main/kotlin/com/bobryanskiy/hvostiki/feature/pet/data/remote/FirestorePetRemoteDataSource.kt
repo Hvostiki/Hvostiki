@@ -3,6 +3,7 @@ package com.bobryanskiy.hvostiki.feature.pet.data.remote
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.bobryanskiy.hvostiki.data.remote.PetKeys
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -26,8 +27,16 @@ class FirestorePetRemoteDataSource @Inject constructor(
         val registration = db.collection(PetKeys.PETS).document(petId)
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
-                    logger.w(TAG, "⚠️ Snapshot error for $petId", error)
-                    close(error)
+                    if (error.code == FirebaseFirestoreException.Code.PERMISSION_DENIED ||
+                        error.code == FirebaseFirestoreException.Code.NOT_FOUND
+                    ) {
+                        logger.w(TAG, "Pet $petId gone or access lost, terminating observation")
+                        trySend(null)
+                        close()
+                    } else {
+                        logger.w(TAG, "⚠️ Snapshot error for $petId, closing for retry", error)
+                        close(error)
+                    }
                     return@addSnapshotListener
                 }
 
@@ -69,13 +78,14 @@ class FirestorePetRemoteDataSource @Inject constructor(
         happiness: Int,
         updatedAt: Long
     ) {
-        db.collection(PetKeys.PETS).document(petId).update(
-            mapOf(
-                PetKeys.STATS_HUNGER to hunger,
-                PetKeys.STATS_ENERGY to energy,
-                PetKeys.STATS_CLEANLINESS to cleanliness,
-                PetKeys.STATS_HAPPINESS to happiness,
-                PetKeys.STATS_UPDATED_AT to updatedAt
+        db.collection(PetKeys.PETS).document(petId)
+            .update(
+                PetKeys.STATS, mapOf(
+                    PetKeys.STATS_HUNGER to hunger,
+                    PetKeys.STATS_ENERGY to energy,
+                    PetKeys.STATS_CLEANLINESS to cleanliness,
+                    PetKeys.STATS_HAPPINESS to happiness,
+                    PetKeys.STATS_UPDATED_AT to updatedAt
             )
         ).await()
     }
@@ -88,9 +98,9 @@ class FirestorePetRemoteDataSource @Inject constructor(
     ) {
         db.collection(PetKeys.PETS).document(petId).update(
             mapOf(
-                PetKeys.LIFE_STATUS to status,
-                PetKeys.LIFE_DEATH_CAUSE to deathCause,
-                PetKeys.STATS_UPDATED_AT to updatedAt
+                "${PetKeys.LIFE_STATE}.${PetKeys.LIFE_STATE_STATUS}" to status,
+                "${PetKeys.LIFE_STATE}.${PetKeys.LIFE_STATE_DEATH_CAUSE}" to deathCause,
+                "${PetKeys.STATS}.${PetKeys.STATS_UPDATED_AT}" to updatedAt
             )
         ).await()
     }
@@ -98,8 +108,8 @@ class FirestorePetRemoteDataSource @Inject constructor(
     override suspend fun updatePetPairId(petId: String, pairId: String?, updatedAt: Long) {
         db.collection(PetKeys.PETS).document(petId).update(
             mapOf(
-                PetKeys.PROFILE_CURRENT_PAIR_ID to pairId,
-                PetKeys.STATS_UPDATED_AT to updatedAt
+                "${PetKeys.PROFILE}.${PetKeys.PROFILE_CURRENT_PAIR_ID}" to pairId,
+                "${PetKeys.STATS}.${PetKeys.STATS_UPDATED_AT}" to updatedAt
             )
         ).await()
     }
@@ -107,8 +117,8 @@ class FirestorePetRemoteDataSource @Inject constructor(
     override suspend fun updatePetName(petId: String, name: String, updatedAt: Long) {
         db.collection(PetKeys.PETS).document(petId).update(
             mapOf(
-                PetKeys.PROFILE_NAME to name,
-                PetKeys.STATS_UPDATED_AT to updatedAt
+                "${PetKeys.PROFILE}.${PetKeys.PROFILE_NAME}" to name,
+                "${PetKeys.STATS}.${PetKeys.STATS_UPDATED_AT}" to updatedAt
             )
         ).await()
     }
@@ -119,7 +129,7 @@ class FirestorePetRemoteDataSource @Inject constructor(
 
     override suspend fun getPetsByOwner(ownerId: String): List<Pair<String, PetDto>> {
         val snapshot = db.collection(PetKeys.PETS)
-            .whereEqualTo(PetKeys.PROFILE_OWNER_USER_ID, ownerId)
+            .whereEqualTo("${PetKeys.PROFILE}.${PetKeys.PROFILE_OWNER_USER_ID}", ownerId)
             .get()
             .await()
         return snapshot.documents.mapNotNull { doc ->

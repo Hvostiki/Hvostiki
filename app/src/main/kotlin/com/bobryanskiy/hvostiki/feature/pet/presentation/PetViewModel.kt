@@ -10,6 +10,7 @@ import com.bobryanskiy.hvostiki.core.domain.repository.SessionRepository
 import com.bobryanskiy.hvostiki.core.domain.result.DomainResult
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.bobryanskiy.hvostiki.core.di.IoDispatcher
+import com.bobryanskiy.hvostiki.core.domain.util.Loadable
 import com.bobryanskiy.hvostiki.feature.auth.domain.UserRepository
 import com.bobryanskiy.hvostiki.feature.pet.domain.usecase.DeletePetUseCase
 import com.bobryanskiy.hvostiki.feature.pet.domain.usecase.MathTask
@@ -55,7 +56,7 @@ sealed class PairButtonState {
     data object Loading : PairButtonState()
     data object NoPair : PairButtonState()
     data class WaitingApproval(val pairId: String, val hasPendingRequests: Boolean) : PairButtonState()
-    data class Active(val pairId: String, val partnerId: String?) : PairButtonState()
+    data class Active(val pairId: String) : PairButtonState()
 }
 
 /**
@@ -110,6 +111,7 @@ class PetViewModel @Inject constructor(
      * Точка входа для наблюдений. Вызывается из UI через LaunchedEffect.
      */
     fun start() {
+        logger.d(TAG, "PetVM start for $petId")
         if (activePetJob != null) return
 
         activePetJob = viewModelScope.launch(ioDispatcher) {
@@ -117,15 +119,7 @@ class PetViewModel @Inject constructor(
                 launch { observePetState() }
                 launch { observePairState() }
                 launch { runDecayChecker() }
-                launch {
-                    try {
-                        lifecycleDelegate.verifyOwnership(petId)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        logger.e(TAG, "verifyPetOwnership failed", e)
-                    }
-                }
+                launch { observeSessionLeave() }
             }
         }
     }
@@ -140,7 +134,10 @@ class PetViewModel @Inject constructor(
         viewModelScope.launch {
             val uid = userRepository.getCurrentUserId() ?: return@launch
             when (val result = deletePetUseCase(petId, uid)) {
-                is DomainResult.Success -> logger.d(TAG, "🗑️ Pet $petId deleted")
+                is DomainResult.Success -> {
+                    logger.d(TAG, "🗑️ Pet $petId deleted")
+                    _uiState.value = PetUiState.NotFound
+                }
                 is DomainResult.Failure -> _deleteErrorRes.value = result.error.toUiErrorStringRes()
             }
         }
@@ -190,7 +187,6 @@ class PetViewModel @Inject constructor(
                     _uiState.value = PetUiState.NotFound
                 }
             }
-
             stateDelegate.observePetUiState(petId).collect { state ->
                 if (state is PetUiState.Content || state is PetUiState.GameOver) {
                     notFoundGuard.cancel()
@@ -207,15 +203,25 @@ class PetViewModel @Inject constructor(
         }
     }
 
+    private var sessionPointedHere = false
+
+    private suspend fun observeSessionLeave() {
+        sessionRepository.observeActivePetId().collect { loadable ->
+            val current = (loadable as? Loadable.Loaded)?.value
+            logger.d(TAG, "Session pointer observed: $current (screen pet $petId)")
+            if (current == petId) {
+                sessionPointedHere = true
+            } else if (sessionPointedHere) {
+                logger.w(TAG, "Session no longer points to pet $petId, leaving screen")
+                _uiState.value = PetUiState.NotFound
+            }
+        }
+    }
+
     private suspend fun observePairState() {
         try {
             stateDelegate.observePairButtonState(petId).collect { state ->
                 _pairButtonState.value = state
-                if (state is PairButtonState.NoPair || state is PairButtonState.WaitingApproval) {
-                    (_uiState.value as? PetUiState.Content)?.pet?.let {
-                        lifecycleDelegate.ensureAccess(it)
-                    }
-                }
             }
         } catch (e: CancellationException) {
             throw e

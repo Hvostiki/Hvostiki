@@ -17,7 +17,7 @@ class MainViewModel @Inject constructor(
 
     val authButtonState: StateFlow<AuthButtonState> = userRepository.observeCurrentUser()
         .map { user ->
-            if (user != null) AuthButtonState.Profile(user.uid)
+            if (user != null) AuthButtonState.Profile
             else AuthButtonState.Login
         }
         .stateIn(
@@ -30,5 +30,5 @@ class MainViewModel @Inject constructor(
 sealed class AuthButtonState {
     data object Loading : AuthButtonState()
     data object Login : AuthButtonState()
-    data class Profile(val userId: String) : AuthButtonState()
+    data object Profile : AuthButtonState()
 }

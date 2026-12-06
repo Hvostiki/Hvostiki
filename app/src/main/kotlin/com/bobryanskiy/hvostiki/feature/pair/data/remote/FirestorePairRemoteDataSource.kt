@@ -81,6 +81,42 @@ class FirestorePairRemoteDataSource @Inject constructor(
         true
     }
 
+    override fun observePendingRequests(pairId: String): Flow<List<Map<String, Any?>>> = callbackFlow {
+        logger.d(TAG, "🔍 Observing pending requests for pair: $pairId")
+
+        val registration = db.collection(PairKeys.PAIRS).document(pairId)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    logger.w(TAG, "⚠️ Pending requests error", error)
+                    trySend(emptyList())
+                    return@addSnapshotListener
+                }
+
+                if (snapshot == null || !snapshot.exists()) {
+                    trySend(emptyList())
+                    return@addSnapshotListener
+                }
+
+                val requestData = snapshot.get(PairKeys.PENDING_REQUEST) as? Map<*, *>
+                val list = if (requestData?.get(PairKeys.PENDING_REQUEST_GUEST_ID) is String) {
+                    listOf(requestData.mapKeys { [key, _] -> key.toString() })
+                } else emptyList()
+
+                trySend(list)
+            }
+
+        awaitClose {
+            registration.remove()
+            logger.d(TAG, "🔌 Removed pending requests listener: $pairId")
+        }
+    }.retryWhen { _, attempt ->
+        if (attempt >= MAX_RETRY_ATTEMPTS) return@retryWhen false
+        val delayMs = (BASE_DELAY_MS * (attempt + 1)).coerceAtMost(MAX_DELAY_MS)
+        logger.w(TAG, "🔄 Retrying pending requests for $pairId")
+        delay(delayMs.milliseconds)
+        true
+    }
+
     override suspend fun getPair(pairId: String): PairDto? =
         db.collection(PairKeys.PAIRS).document(pairId).get().await().toObject(PairDto::class.java)
 
@@ -145,13 +181,13 @@ class FirestorePairRemoteDataSource @Inject constructor(
         }.await()
     }
 
-    override suspend fun rejectJoinRequest(pairId: String, guestId: String) {
+    override suspend fun rejectJoinRequest(pairId: String) {
         db.collection(PairKeys.PAIRS).document(pairId)
             .update(PairKeys.PENDING_REQUEST, FieldValue.delete())
             .await()
     }
 
-    override suspend fun leaveSession(pairId: String, userId: String) {
+    override suspend fun leaveSession(pairId: String) {
         db.collection(PairKeys.PAIRS).document(pairId)
             .update(
                 PairKeys.USER_ID_2, FieldValue.delete(),
@@ -173,7 +209,7 @@ class FirestorePairRemoteDataSource @Inject constructor(
         }.await()
     }
 
-    override suspend fun endSession(pairId: String, callerId: String) {
+    override suspend fun endSession(pairId: String) {
         db.collection(PairKeys.PAIRS).document(pairId)
             .update(
                 PairKeys.STATUS, PairStatus.ENDED.name,
@@ -185,7 +221,7 @@ class FirestorePairRemoteDataSource @Inject constructor(
             .await()
     }
 
-    override suspend fun kickPartner(pairId: String, callerId: String, code: String, expiresAt: Long) {
+    override suspend fun kickPartner(pairId: String, code: String, expiresAt: Long) {
         db.collection(PairKeys.PAIRS).document(pairId)
             .update(
                 PairKeys.USER_ID_2, FieldValue.delete(),
@@ -209,42 +245,6 @@ class FirestorePairRemoteDataSource @Inject constructor(
                 )
             )
             .await()
-    }
-
-    override fun observePendingRequests(pairId: String): Flow<List<Map<String, Any?>>> = callbackFlow {
-        logger.d(TAG, "🔍 Observing pending requests for pair: $pairId")
-
-        val registration = db.collection(PairKeys.PAIRS).document(pairId)
-            .addSnapshotListener { snapshot, error ->
-                if (error != null) {
-                    logger.w(TAG, "⚠️ Pending requests error", error)
-                    trySend(emptyList())
-                    return@addSnapshotListener
-                }
-
-                if (snapshot == null || !snapshot.exists()) {
-                    trySend(emptyList())
-                    return@addSnapshotListener
-                }
-
-                val requestData = snapshot.get(PairKeys.PENDING_REQUEST) as? Map<*, *>
-                val list = if (requestData?.get(PairKeys.PENDING_REQUEST_GUEST_ID) is String) {
-                    listOf(requestData.mapKeys { [key, _] -> key.toString() })
-                } else emptyList()
-
-                trySend(list)
-            }
-
-        awaitClose {
-            registration.remove()
-            logger.d(TAG, "🔌 Removed pending requests listener: $pairId")
-        }
-    }.retryWhen { _, attempt ->
-        if (attempt >= MAX_RETRY_ATTEMPTS) return@retryWhen false
-        val delayMs = (BASE_DELAY_MS * (attempt + 1)).coerceAtMost(MAX_DELAY_MS)
-        logger.w(TAG, "🔄 Retrying pending requests for $pairId")
-        delay(delayMs.milliseconds)
-        true
     }
 
     override fun generateDocumentId(collection: String): String =

@@ -45,6 +45,12 @@ class FirestoreUserRemoteDataSource @Inject constructor(
         ).await()
     }
 
+    override suspend fun updateActivePet(uid: String, petId: String?) {
+        db.collection(UserKeys.USERS).document(uid)
+            .update(mapOf(UserKeys.ACTIVE_PET_ID to (petId ?: FieldValue.delete())))
+            .await()
+    }
+
     override suspend fun updateNickname(uid: String, nickname: String) {
         db.collection(UserKeys.USERS).document(uid).update(mapOf(UserKeys.NICKNAME to nickname)).await()
     }

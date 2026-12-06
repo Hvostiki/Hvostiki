@@ -1,0 +1,32 @@
+{
+  "parameters": {
+    "seconds_per_hunger_point": { "defaultValue": { "value": "900" } },
+    "seconds_per_energy_point": { "defaultValue": { "value": "1200" } },
+    "seconds_per_cleanliness_point": { "defaultValue": { "value": "1800" } },
+    "seconds_per_happiness_point": { "defaultValue": { "value": "1500" } },
+    "initial_stat_value": { "defaultValue": { "value": "80" } },
+    "critical_threshold": { "defaultValue": { "value": "15" } },
+    "warning_threshold": { "defaultValue": { "value": "30" } },
+    "death_threshold": { "defaultValue": { "value": "0" } },
+    "feed_hunger_boost": { "defaultValue": { "value": "30" } },
+    "feed_happiness_boost": { "defaultValue": { "value": "10" } },
+    "feed_energy_cost": { "defaultValue": { "value": "2" } },
+    "feed_cleanliness_cost": { "defaultValue": { "value": "1" } },
+    "play_happiness_boost": { "defaultValue": { "value": "25" } },
+    "play_energy_cost": { "defaultValue": { "value": "5" } },
+    "play_hunger_cost": { "defaultValue": { "value": "3" } },
+    "play_cleanliness_cost": { "defaultValue": { "value": "2" } },
+    "clean_cleanliness_boost": { "defaultValue": { "value": "40" } },
+    "clean_energy_cost": { "defaultValue": { "value": "3" } },
+    "clean_happiness_cost": { "defaultValue": { "value": "2" } },
+    "rest_energy_boost": { "defaultValue": { "value": "35" } },
+    "rest_hunger_cost": { "defaultValue": { "value": "3" } },
+    "default_alarm_interval_ms": { "defaultValue": { "value": "3600000" } },
+    "debug_alarm_interval_ms": { "defaultValue": { "value": "30000" } },
+    "min_alarm_interval_ms": { "defaultValue": { "value": "60000" } },
+    "life_state_check_interval_ms": { "defaultValue": { "value": "30000" } },
+    "death_prevention_threshold": { "defaultValue": { "value": "5" } },
+    "invite_validity_ms": { "defaultValue": { "value": "300000" } }
+  },
+  "version": {}
+}

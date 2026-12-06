@@ -27,7 +27,7 @@ class BalanceConfigRepositoryImpl @Inject constructor(
     private val _config = MutableStateFlow(GameBalanceConfig.DEFAULT)
 
     init {
-        // 1. Настройки: кеш на 1 час (в DEBUG можно чаще)
+        // 1. Настройки: кэш на 1 час (в DEBUG можно чаще)
         val configSettings = FirebaseRemoteConfigSettings.Builder()
             .setMinimumFetchIntervalInSeconds(
                 if (BuildConfig.DEBUG) 0L
@@ -49,12 +49,12 @@ class BalanceConfigRepositoryImpl @Inject constructor(
     private fun fetchAndActivate() {
         try {
             remoteConfig.fetchAndActivate()
-                .addOnSuccessListener {
-                    logger.d(TAG, "✅ Remote Config fetched and activated")
+                .addOnSuccessListener { changed ->
+                    logger.d(TAG, "Remote config fetched, changed=$changed")
                     _config.value = buildConfigFromRemote()
                 }
                 .addOnFailureListener { e ->
-                    logger.w(TAG, "⚠️ Remote Config fetch failed, using defaults", e)
+                    logger.w(TAG, "Remote config fetch failed, keeping defaults", e)
                 }
         } catch (e: Exception) {
             logger.e(TAG, "❌ Remote Config error", e)

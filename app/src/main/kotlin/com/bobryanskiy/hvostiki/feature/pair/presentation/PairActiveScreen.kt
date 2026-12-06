@@ -54,6 +54,7 @@ import com.bobryanskiy.hvostiki.R
 fun PairActiveScreen(
     onNavigateBack: () -> Unit,
     onSessionEnded: () -> Unit,
+    onPairReopened: (String) -> Unit,
     viewModel: PairActiveViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -67,7 +68,11 @@ fun PairActiveScreen(
     val endingSessionDesc = stringResource(R.string.ending_session)
 
     LaunchedEffect(uiState) {
-        if (uiState is PairActiveUiState.Ended) onSessionEnded()
+        when (uiState) {
+            is PairActiveUiState.Ended -> onSessionEnded()
+            is PairActiveUiState.Reopened -> onPairReopened((uiState as PairActiveUiState.Reopened).pairId)
+            else -> {}
+        }
     }
 
     Scaffold(
@@ -112,6 +117,15 @@ fun PairActiveScreen(
                         CircularProgressIndicator(
                             modifier = Modifier.semantics {
                                 contentDescription = endingSessionDesc
+                            }
+                        )
+                    }
+                }
+                is PairActiveUiState.Reopened -> {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.semantics {
+                                contentDescription = loadingDesc
                             }
                         )
                     }

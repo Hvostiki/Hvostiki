@@ -50,7 +50,7 @@ class AcceptJoinRequestUseCase @Inject constructor(
         }
 
         val hostPetId = pair.currentPetId
-        val result = pairRepository.acceptJoinRequest(pairId, guestId, callerId)
+        val result = pairRepository.acceptJoinRequest(pairId, guestId)
 
         when (result) {
             is DomainResult.Success -> {

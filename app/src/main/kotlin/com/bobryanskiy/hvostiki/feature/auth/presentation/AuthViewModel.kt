@@ -1,7 +1,3 @@
-@file:Suppress("unused", "unused", "unused", "unused", "unused", "unused", "unused", "unused",
-    "unused", "unused", "unused", "unused", "unused", "unused", "unused", "unused"
-)
-
 package com.bobryanskiy.hvostiki.feature.auth.presentation
 
 import androidx.lifecycle.ViewModel
@@ -37,9 +33,6 @@ sealed class AuthUiState {
     ) : AuthUiState()
 }
 
-@Suppress("unused", "unused", "unused", "unused", "unused", "unused", "unused", "unused", "unused",
-    "unused", "unused", "unused", "unused", "unused", "unused", "unused"
-)
 @HiltViewModel
 class AuthViewModel @Inject constructor(
     private val authRepository: AuthRepository,

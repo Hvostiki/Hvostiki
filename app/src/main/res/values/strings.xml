@@ -157,7 +157,7 @@
     <string name="regenerate_code">Generate new code</string>
 
     <string name="join_requests_title">Join Requests:</string>
-    <string name="key_expired_message">Key expired. Create a new pair.</string>
+    <string name="key_expired_message">New joins are closed, but existing requests can still be approved</string>
 
     <string name="wants_to_join">Wants to join</string>
 

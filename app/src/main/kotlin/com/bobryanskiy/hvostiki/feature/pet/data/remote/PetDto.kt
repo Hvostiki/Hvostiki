@@ -52,9 +52,9 @@ data class StatsDto(
 }
 
 data class LifeStateDto(
-    @get:PropertyName(PetKeys.LIFE_STATUS) @set:PropertyName(PetKeys.LIFE_STATUS)
+    @get:PropertyName(PetKeys.LIFE_STATE_STATUS) @set:PropertyName(PetKeys.LIFE_STATE_STATUS)
     var lifeStatus: String = "NORMAL",
-    @get:PropertyName(PetKeys.LIFE_DEATH_CAUSE) @set:PropertyName(PetKeys.LIFE_DEATH_CAUSE)
+    @get:PropertyName(PetKeys.LIFE_STATE_DEATH_CAUSE) @set:PropertyName(PetKeys.LIFE_STATE_DEATH_CAUSE)
     var deathCause: String? = null
 ) {
     constructor() : this("NORMAL", null)

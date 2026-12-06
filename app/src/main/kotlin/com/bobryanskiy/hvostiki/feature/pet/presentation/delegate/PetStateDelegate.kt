@@ -38,7 +38,10 @@ class PetStateDelegate @Inject constructor(
             observePetWithDecayUseCase(petId),
             notificationsCoordinator.observeNotificationsEnabled()
         ) { pet, notificationsEnabled ->
-            if (pet == null) return@combine PetUiState.Loading
+            if (pet == null) {
+                notificationsCoordinator.cancelAlarm(petId)
+                return@combine PetUiState.Loading
+            }
 
             when {
                 pet.lifeState.isTerminal() -> PetUiState.GameOver(pet)
@@ -51,7 +54,10 @@ class PetStateDelegate @Inject constructor(
                     PetUiState.Content(pet)
                 }
             }
-        }.catch { e -> logger.e(TAG, "observePet error", e) }
+        }.catch { e ->
+            logger.e(TAG, "observePet error", e)
+            emit(PetUiState.NotFound)
+        }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     fun observePairButtonState(petId: String): Flow<PairButtonState> =
@@ -61,16 +67,18 @@ class PetStateDelegate @Inject constructor(
             .flatMapLatest { pairId ->
                 if (pairId == null) flowOf(PairButtonState.NoPair)
                 else pairRepository.observePair(pairId)
-                    .catch { e -> logger.e(TAG, "observePair error", e) }
                     .map { pair ->
                         when {
                             pair == null -> PairButtonState.NoPair
                             pair.status == PairStatus.ACTIVE ->
-                                PairButtonState.Active(pair.id, pair.userId2)
+                                PairButtonState.Active(pair.id)
                             pair.status == PairStatus.PENDING && pair.userId2 == null ->
                                 PairButtonState.WaitingApproval(pair.id, pair.pendingRequest != null)
                             else -> PairButtonState.NoPair
                         }
+                    }.catch { e ->
+                        logger.e(TAG, "observePair error", e)
+                        emit(PairButtonState.NoPair)
                     }
             }
 }

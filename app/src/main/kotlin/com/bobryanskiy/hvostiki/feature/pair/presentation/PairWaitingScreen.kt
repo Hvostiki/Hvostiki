@@ -18,6 +18,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -147,7 +148,8 @@ fun PairWaitingScreen(
                 is PairWaitingUiState.Error -> {
                     ErrorContent(
                         messageResId = state.messageResId,
-                        onRetry = onNavigateBack
+                        onRetry = viewModel::retry,
+                        onBack = onNavigateBack
                     )
                 }
             }
@@ -163,7 +165,7 @@ private fun PairWaitingContent(
     onCopyCode: () -> Unit,
     onRegenerateCode: () -> Unit,
     onAccept: (String) -> Unit,
-    onReject: (String) -> Unit
+    onReject: () -> Unit
 ) {
     val isExpired = state.expiresAt == 0L || currentTime > state.expiresAt
     val timeLeft = state.expiresAt - currentTime
@@ -230,6 +232,12 @@ private fun PairWaitingContent(
                         color = MaterialTheme.colorScheme.error
                     )
                     Spacer(Modifier.height(16.dp))
+                    Text(
+                        expiredMessageText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                        textAlign = TextAlign.Center
+                    )
                     Button(
                         onClick = onRegenerateCode,
                         modifier = Modifier.semantics { role = Role.Button }
@@ -264,6 +272,19 @@ private fun PairWaitingContent(
                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                     )
+                    IconButton(
+                        onClick = onRegenerateCode,
+                        modifier = Modifier.semantics {
+                            role = Role.Button
+                            contentDescription = regenerateText
+                        }
+                    ) {
+                        Icon(
+                            Icons.Default.Refresh,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                        )
+                    }
                 }
             }
         }
@@ -277,13 +298,6 @@ private fun PairWaitingContent(
         Spacer(Modifier.height(8.dp))
 
         when {
-            isExpired -> {
-                Text(
-                    expiredMessageText,
-                    color = MaterialTheme.colorScheme.error,
-                    textAlign = TextAlign.Center
-                )
-            }
             state.pendingRequests.isEmpty() -> {
                 Box(
                     modifier = Modifier
@@ -308,7 +322,7 @@ private fun PairWaitingContent(
                             guestId = request.guestId,
                             nickname = nicknames[request.guestId],
                             onAccept = { onAccept(request.guestId) },
-                            onReject = { onReject(request.guestId) },
+                            onReject = { onReject() },
                             acceptText = acceptsText,
                             rejectText = rejectText,
                             wantsToJoinText = wantsToJoinText

@@ -13,6 +13,7 @@ import com.bobryanskiy.hvostiki.core.domain.util.NameLimits
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.bobryanskiy.hvostiki.core.notification.NotificationHelper
 import com.bobryanskiy.hvostiki.core.di.IoDispatcher
+import com.bobryanskiy.hvostiki.core.domain.repository.SessionRepository
 import com.bobryanskiy.hvostiki.core.domain.result.onFailure
 import com.bobryanskiy.hvostiki.feature.auth.domain.AuthRepository
 import com.bobryanskiy.hvostiki.feature.auth.domain.UserRepository
@@ -26,17 +27,23 @@ import com.bobryanskiy.hvostiki.feature.pet.data.remote.PetRemoteDataSource
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Duration.Companion.milliseconds
@@ -52,10 +59,16 @@ class PetRepositoryImpl @Inject constructor(
     private val notificationHelper: NotificationHelper,
     private val petAlarmManager: PetAlarmManager,
     private val userRepository: UserRepository,
+    private val sessionRepository: SessionRepository,
     @param:IoDispatcher private val io: CoroutineDispatcher
 ) : PetRepository {
 
-    private val syncScope = CoroutineScope(SupervisorJob() + io)
+    private val syncScope = CoroutineScope(
+        SupervisorJob() + io + CoroutineExceptionHandler { _, e ->
+            logger.e(TAG, "Uncaught sync scope exception", e)
+        }
+    )
+    private val remotePetFlows = ConcurrentHashMap<String, Flow<PetDto?>>()
 
     companion object {
         private const val TAG = "PetRepo"
@@ -71,25 +84,11 @@ class PetRepositoryImpl @Inject constructor(
                     logger.d(TAG, "User not authenticated, skipping Firestore sync for $petId")
                     return@launch
                 }
-
                 try {
-                    remote.observePet(petId).collect { dto ->
-                        if (dto == null) {
-                            val localEntity = local.getPet(petId)
-                            val uid = authRepository.getCurrentUserId()
-                            if (localEntity != null && localEntity.ownerUserId == uid) {
-                                // облако потеряло документ (легаси-удаление): восстанавливаем из локального, мемориал жив
-                                logger.w(TAG, "Cloud doc missing for own pet $petId, restoring from local")
-                                scheduleSync(petId, localEntity.toDto())
-                            } else {
-                                cleanupOrphan(petId)
-                            }
-                            return@collect
-                        }
-
+                    sharedRemotePet(petId).collect { dto ->
+                        if (dto == null) return@collect
                         val remoteEntity = dto.toEntity(petId).copy(syncStatus = SyncStatus.SYNCED)
                         val localEntity = local.getPet(petId)
-
                         if (localEntity == null || remoteEntity.updatedAt > localEntity.updatedAt) {
                             local.savePet(remoteEntity)
                         }
@@ -98,14 +97,12 @@ class PetRepositoryImpl @Inject constructor(
                     throw e
                 } catch (e: FirebaseFirestoreException) {
                     if (e.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
-                        val localOwner = local.getPet(petId)?.ownerUserId
-                        val uid = authRepository.getCurrentUserId()
-                        if (localOwner != null && localOwner != uid) {
-                            // чужая копия (гость после кика/выхода) → anti-dup чистка
-                            cleanupOrphan(petId)
+                        val localEntity = local.getPet(petId)
+                        if (localEntity == null) {
+                            clearPetPointer(petId)
                         } else {
-                            // свой пет, но доступ закрыт: локальное НЕ удаляем, это баг доступа
-                            logger.e(TAG, "Access denied for own pet $petId, keeping local data", e)
+                            logger.w(TAG, "Access denied for locally-owned pet $petId, trusting server, cleaning")
+                            cleanupOrphan(petId)
                         }
                     } else {
                         logger.e(TAG, "Firestore observe error for $petId", e)
@@ -122,7 +119,38 @@ class PetRepositoryImpl @Inject constructor(
         }
     }.flowOn(io)
 
+    private fun sharedRemotePet(petId: String): Flow<PetDto?> =
+        remotePetFlows.getOrPut(petId) {
+            remote.observePet(petId)
+                .onEach { dto -> if (dto == null) reconcileAbsentPet(petId) }
+                .catch { e ->
+                    logger.w(TAG, "Remote pet flow failed for $petId", e)
+                    emit(null)
+                }
+                .shareIn(syncScope, SharingStarted.WhileSubscribed(5_000L), replay = 1)
+        }
+
+    private suspend fun reconcileAbsentPet(petId: String) {
+        val localEntity = local.getPet(petId)
+        if (localEntity == null) {
+            clearPetPointer(petId)
+        } else {
+            logger.w(TAG, "Access lost for locally-owned pet $petId, trusting server, cleaning")
+            cleanupOrphan(petId)
+        }
+    }
+
+    private suspend fun clearPetPointer(petId: String) {
+        if (sessionRepository.getActivePetId() == petId) sessionRepository.clearActivePetId()
+        val uid = authRepository.getCurrentUserId()
+        if (uid != null) {
+            userRepository.updateActivePet(uid, null)
+                .onFailure { logger.w(TAG, "Cloud pet pointer cleanup failed: $it") }
+        }
+    }
+
     private suspend fun cleanupOrphan(petId: String) {
+        if (sessionRepository.getActivePetId() == petId) sessionRepository.clearActivePetId()
         local.deletePet(petId)
         petAlarmManager.cancelCheck(petId)
         notificationHelper.cancelPetNotification(petId)
@@ -133,7 +161,6 @@ class PetRepositoryImpl @Inject constructor(
         }
         logger.d(TAG, "🧹 Orphan pet cleaned locally: $petId")
     }
-
 
     override suspend fun getPetById(petId: String): PetResult<Pet?> = execute {
         local.getPet(petId)?.toDomain()
@@ -247,6 +274,14 @@ class PetRepositoryImpl @Inject constructor(
 
     override suspend fun getAllActivePets(): PetResult<List<Pet>> = execute {
         local.getAllActivePets().map { it.toDomain() }
+    }
+
+    override suspend fun petExistsRemotely(petId: String): PetResult<Boolean> = execute {
+        try {
+            remote.getPet(petId) != null
+        } catch (e: FirebaseFirestoreException) {
+            if (e.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) true else throw e
+        }
     }
 
     override suspend fun syncPetsForOwner(ownerId: String): PetResult<List<Pet>> = execute {

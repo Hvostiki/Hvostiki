@@ -10,11 +10,13 @@ import com.bobryanskiy.hvostiki.core.domain.repository.BalanceConfigRepository
 import com.bobryanskiy.hvostiki.core.domain.repository.SessionRepository
 import com.bobryanskiy.hvostiki.core.domain.result.DomainResult
 import com.bobryanskiy.hvostiki.core.domain.result.PetResult
+import com.bobryanskiy.hvostiki.core.domain.result.onFailure
 import com.bobryanskiy.hvostiki.core.domain.util.Clock
 import com.bobryanskiy.hvostiki.core.domain.util.IdGenerator
 import com.bobryanskiy.hvostiki.core.domain.util.NameLimits
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.bobryanskiy.hvostiki.feature.auth.domain.AuthRepository
+import com.bobryanskiy.hvostiki.feature.auth.domain.UserRepository
 import com.bobryanskiy.hvostiki.feature.pet.domain.PetRepository
 import javax.inject.Inject
 
@@ -25,6 +27,7 @@ class CreatePetUseCase @Inject constructor(
     private val balanceConfigRepository: BalanceConfigRepository,
     private val clock: Clock,
     private val idGenerator: IdGenerator,
+    private val userRepository: UserRepository,
     private val logger: AppLogger
 ) {
     suspend operator fun invoke(name: String): PetResult<String> {
@@ -68,6 +71,10 @@ class CreatePetUseCase @Inject constructor(
         if (saveResult is DomainResult.Failure) return saveResult
 
         sessionRepository.saveActivePetId(newPet.id)
+        if (ownerId != null) {
+            userRepository.updateActivePet(ownerId, newPet.id)
+                .onFailure { logger.w(TAG, "Cloud pet pointer write failed: $it") }
+        }
         return DomainResult.Success(newPet.id)
     }
 

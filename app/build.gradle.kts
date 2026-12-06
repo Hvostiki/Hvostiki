@@ -9,7 +9,6 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.room)
     alias(libs.plugins.kotlin.serialization)
-
     alias(libs.plugins.detekt)
 }
 
@@ -28,36 +27,43 @@ android {
 
         versionCode = providers.exec {
             commandLine("git", "describe", "--tags", "--abbrev=0")
+            isIgnoreExitValue = true
         }.standardOutput.asText.map { tag ->
-            tag.trim().removePrefix("v").split(".").let { parts ->
-                val major = parts.getOrNull(0)?.toIntOrNull() ?: 0
-                val minor = parts.getOrNull(1)?.toIntOrNull() ?: 0
-                val patch = parts.getOrNull(2)?.toIntOrNull() ?: 0
-                major * 10000 + minor * 100 + patch
-            }
+            val parts = tag.trim().removePrefix("v").split(".")
+            val major = parts.getOrNull(0)?.toIntOrNull() ?: 0
+            val minor = parts.getOrNull(1)?.toIntOrNull() ?: 0
+            val patch = parts.getOrNull(2)?.toIntOrNull() ?: 0
+            (major * 10000 + minor * 100 + patch).coerceAtLeast(1)
         }.getOrElse(1)
 
         versionName = providers.exec {
             commandLine("git", "describe", "--tags", "--abbrev=0")
+            isIgnoreExitValue = true
         }.standardOutput.asText.map { it.trim().removePrefix("v") }
+            .map { it.ifBlank { "1.0.0-dev" } }
             .getOrElse("1.0.0-dev")
 
         vectorDrawables.useSupportLibrary = true
-
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
         create("release") {
             val props = Properties()
-            val f = rootProject.file("keystore.properties")
-            if (f.exists()) {
-                f.inputStream().use { props.load(it) }
-                storeFile = rootProject.file(props.getProperty("storeFile"))
-                storePassword = props.getProperty("storePassword")
-                keyAlias = props.getProperty("keyAlias")
-                keyPassword = props.getProperty("keyPassword")
+            val propsFile = rootProject.file("keystore.properties")
+            if (propsFile.exists()) {
+                propsFile.inputStream().use { props.load(it) }
             }
+
+            val envPath = System.getenv("KEYSTORE_PATH")
+            storeFile = when {
+                props.getProperty("storeFile") != null -> rootProject.file(props.getProperty("storeFile"))
+                envPath != null -> file(envPath)
+                else -> null
+            }
+            storePassword = props.getProperty("storePassword") ?: System.getenv("KEYSTORE_PASSWORD")
+            keyAlias = props.getProperty("keyAlias") ?: System.getenv("KEY_ALIAS")
+            keyPassword = props.getProperty("keyPassword") ?: System.getenv("KEY_PASSWORD")
         }
     }
 
@@ -65,7 +71,6 @@ android {
         debug {
             isMinifyEnabled = false
         }
-
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -73,7 +78,12 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("release")
+            val releaseSigning = signingConfigs.getByName("release")
+            if (releaseSigning.storeFile == null) {
+                logger.warn("⚠️ Release keystore not configured: debug signing fallback (local smoke only, NOT for distribution)")
+            }
+            signingConfig = if (releaseSigning.storeFile != null) releaseSigning
+            else signingConfigs.getByName("debug")
         }
     }
 
@@ -86,17 +96,15 @@ android {
         buildConfig = true
     }
 
-//    lint {
-//        baseline = file("lint-baseline.xml")
-//        abortOnError = true
-//        checkReleaseBuilds = true
-//        warningsAsErrors = true
-//
-//        disable += "GoogleAppIndexingWarning"
-//        disable += "NewerVersionAvailable"
-//        disable += "GradleDependency"
-//        disable += "AndroidGradlePluginVersion"
-//    }
+    lint {
+        abortOnError = true
+        checkReleaseBuilds = true
+        warningsAsErrors = false
+        disable += "GoogleAppIndexingWarning"
+        disable += "NewerVersionAvailable"
+        disable += "GradleDependency"
+        disable += "AndroidGradlePluginVersion"
+    }
 }
 
 room {
@@ -144,6 +152,7 @@ dependencies {
     implementation(libs.androidx.hilt.work)
     ksp(libs.androidx.hilt.compiler)
     ksp(libs.hilt.compiler)
+    ksp(libs.kotlin.metadata)
 
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)

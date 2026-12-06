@@ -8,7 +8,10 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.take
 import javax.inject.Inject
 
 sealed interface StartState {
@@ -23,19 +26,18 @@ sealed interface StartState {
 class SessionViewModel @Inject constructor(
     sessionRepository: SessionRepository
 ) : ViewModel() {
-    val startState: StateFlow<StartState> = sessionRepository.observeActivePetId()
-        .combine(sessionRepository.observePendingPairId()) { pet, pendingPairId ->
-            when (pet) {
-                is Loadable.Loading -> StartState.Loading
-                is Loadable.Loaded -> StartState.Ready(
-                    activePetId = pet.value,
-                    pendingPairId = pendingPairId
-                )
+    val startState: StateFlow<StartState> =
+        combine(
+            sessionRepository.observeActivePetId(),
+            sessionRepository.observePendingPairId()
+        ) { pet, pair -> pet to pair }
+            .filter { [pet, _] -> pet is Loadable.Loaded }
+            .take(1)
+            .map { [pet, pair] ->
+                StartState.Ready(
+                    activePetId = (pet as Loadable.Loaded).value,
+                    pendingPairId = pair
+                ) as StartState
             }
-        }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.Eagerly,
-            initialValue = StartState.Loading
-        )
+            .stateIn(viewModelScope, SharingStarted.Eagerly, StartState.Loading)
 }

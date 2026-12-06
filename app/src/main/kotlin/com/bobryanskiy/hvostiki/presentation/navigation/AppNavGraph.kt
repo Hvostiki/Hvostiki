@@ -5,9 +5,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -32,16 +34,23 @@ fun AppNavGraph(
     sessionViewModel: SessionViewModel
 ) {
     val startState by sessionViewModel.startState.collectAsStateWithLifecycle()
+    val navController = rememberNavController()
 
     when (val state = startState) {
         StartState.Loading -> StartupSplash()
         is StartState.Ready -> {
-            val startDestination: AppRoute = when {
-                state.activePetId != null -> AppRoute.Pet(state.activePetId)
-                state.pendingPairId != null -> AppRoute.JoinPair(state.pendingPairId)
-                else -> AppRoute.Main
+            val startDestination = remember {
+                when {
+                    state.activePetId != null -> AppRoute.Pet(state.activePetId)
+                    state.pendingPairId != null -> AppRoute.JoinPair(state.pendingPairId)
+                    else -> AppRoute.Main
+                }
             }
-            AppNavHost(startDestination = startDestination, modifier = modifier)
+            AppNavHost(
+                modifier = modifier,
+                navController = navController,
+                startDestination = startDestination
+            )
         }
     }
 }
@@ -57,9 +66,9 @@ private fun StartupSplash() {
 @Composable
 private fun AppNavHost(
     startDestination: AppRoute,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    navController: NavHostController
 ) {
-    val navController = rememberNavController()
 
     NavHost(
         navController = navController,
@@ -94,7 +103,9 @@ private fun AppNavHost(
                 onNavigateToPairActive = { pairId -> navController.navigate(AppRoute.PairActive(pairId)) },
                 onNavigateToProfile = { navController.navigate(AppRoute.Profile) },
                 onNavigateToMain = {
-                    navController.navigate(AppRoute.Main) { popUpTo(0) { inclusive = true } }
+                    navController.navigate(AppRoute.Main) {
+                        popUpTo(0) { inclusive = true }
+                    }
                 },
                 onRenamePet = { petId -> navController.navigate(AppRoute.RenamePet(petId)) }
             )
@@ -154,6 +165,13 @@ private fun AppNavHost(
         composable<AppRoute.PairActive> {
             PairActiveScreen(
                 onNavigateBack = { navController.popBackStack() },
+                onPairReopened = { id ->
+                    navController.navigate(AppRoute.PairWaiting(id)) {
+                        popUpTo(
+                            AppRoute.PairActive(id)
+                        ) { inclusive = true }
+                    }
+                },
                 onSessionEnded = {
                     navController.popBackStack()
                 }

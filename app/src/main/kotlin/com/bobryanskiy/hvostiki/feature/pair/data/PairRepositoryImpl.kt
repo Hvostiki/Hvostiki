@@ -1,5 +1,6 @@
 package com.bobryanskiy.hvostiki.feature.pair.data
 
+import com.bobryanskiy.hvostiki.core.di.IoDispatcher
 import com.bobryanskiy.hvostiki.core.domain.error.PairError
 import com.bobryanskiy.hvostiki.core.domain.model.PairStatus
 import com.bobryanskiy.hvostiki.core.domain.model.PendingRequest
@@ -21,10 +22,17 @@ import com.bobryanskiy.hvostiki.feature.pet.domain.PetRepository
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import java.security.SecureRandom
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -35,7 +43,8 @@ class PairRepositoryImpl @Inject constructor(
     private val userRepository: UserRepository,
     private val balanceConfigRepository: BalanceConfigRepository,
     private val clock: Clock,
-    private val logger: AppLogger
+    private val logger: AppLogger,
+    @param:IoDispatcher private val io: CoroutineDispatcher
 ) : PairRepository {
 
 
@@ -44,9 +53,26 @@ class PairRepositoryImpl @Inject constructor(
         private val inviteRandom = SecureRandom()
     }
 
+    private val syncScope = CoroutineScope(
+        SupervisorJob() + io + CoroutineExceptionHandler { _, e ->
+            logger.e(TAG, "Uncaught pair sync exception", e)
+        }
+    )
+    private val remotePairFlows = ConcurrentHashMap<String, Flow<PairDto?>>()
+
     override fun observePair(pairId: String): Flow<PetPair?> =
-        remote.observePair(pairId)
+        sharedRemotePair(pairId)
             .map { dto -> dto?.toDomain(pairId) }
+
+    private fun sharedRemotePair(pairId: String): Flow<PairDto?> =
+        remotePairFlows.getOrPut(pairId) {
+            remote.observePair(pairId)
+                .catch { e ->
+                    logger.w(TAG, "Remote pair flow failed for $pairId", e)
+                    emit(null)
+                }
+                .shareIn(syncScope, SharingStarted.WhileSubscribed(5_000L), replay = 1)
+        }
 
     override fun observePendingRequests(pairId: String): Flow<List<PendingRequest>> =
         remote.observePendingRequests(pairId)
@@ -141,11 +167,7 @@ class PairRepositoryImpl @Inject constructor(
         DomainResult.Failure(mapToPairError(e))
     }
 
-    override suspend fun acceptJoinRequest(
-        pairId: String,
-        guestId: String,
-        callerId: String
-    ): PairResult<Unit> = try {
+    override suspend fun acceptJoinRequest(pairId: String, guestId: String): PairResult<Unit> = try {
         remote.acceptJoinRequest(pairId, guestId)
         DomainResult.Success(Unit)
     } catch (e: Throwable) {
@@ -154,12 +176,8 @@ class PairRepositoryImpl @Inject constructor(
         DomainResult.Failure(mapToPairError(e))
     }
 
-    override suspend fun rejectJoinRequest(
-        pairId: String,
-        guestId: String,
-        callerId: String
-    ): PairResult<Unit> = try {
-        remote.rejectJoinRequest(pairId, guestId)
+    override suspend fun rejectJoinRequest(pairId: String): PairResult<Unit> = try {
+        remote.rejectJoinRequest(pairId)
         DomainResult.Success(Unit)
     } catch (e: Throwable) {
         if (e is CancellationException) throw e
@@ -178,7 +196,7 @@ class PairRepositoryImpl @Inject constructor(
     }
 
     override suspend fun leaveSession(pairId: String, userId: String): PairResult<Unit> = try {
-        remote.leaveSession(pairId, userId)
+        remote.leaveSession(pairId)
         userRepository.updateUserSession(userId, null, null)
         DomainResult.Success(Unit)
     } catch (e: CancellationException) {
@@ -189,7 +207,7 @@ class PairRepositoryImpl @Inject constructor(
     }
 
     override suspend fun endSession(pairId: String, callerId: String): PairResult<Unit> = try {
-        remote.endSession(pairId, callerId)
+        remote.endSession(pairId)
 
         userRepository.updateUserSession(callerId, null, null)
 
@@ -200,12 +218,12 @@ class PairRepositoryImpl @Inject constructor(
         DomainResult.Failure(mapToPairError(e))
     }
 
-    override suspend fun kickPartner(pairId: String, callerId: String): PairResult<Unit> = try {
+    override suspend fun kickPartner(pairId: String): PairResult<Unit> = try {
         val config = balanceConfigRepository.get()
         val code = generateRandomCode()
         val expiresAt = clock.currentTimeMillis() + config.inviteValidityMs
 
-        remote.kickPartner(pairId, callerId, code, expiresAt)
+        remote.kickPartner(pairId, code, expiresAt)
         DomainResult.Success(Unit)
     } catch (e: Throwable) {
         if (e is CancellationException) throw e

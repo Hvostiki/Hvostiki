@@ -7,6 +7,7 @@ import com.bobryanskiy.hvostiki.core.domain.util.Clock
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.bobryanskiy.hvostiki.core.notification.NotificationHelper
 import com.bobryanskiy.hvostiki.core.notification.NotificationStringResolver
+import com.bobryanskiy.hvostiki.feature.pet.domain.PetRepository
 import com.bobryanskiy.hvostiki.feature.pet.domain.usecase.CalculateLiveStatsUseCase
 import com.bobryanskiy.hvostiki.feature.pet.domain.usecase.PreparePetNotificationUseCase
 import com.bobryanskiy.hvostiki.feature.pet.work.PetNotificationWorker
@@ -26,6 +27,7 @@ class PetNotificationsCoordinator @Inject constructor(
     private val calculateLiveStatsUseCase: CalculateLiveStatsUseCase,
     private val preparePetNotificationUseCase: PreparePetNotificationUseCase,
     private val notificationStringResolver: NotificationStringResolver,
+    private val petRepository: PetRepository,
     private val clock: Clock,
     private val logger: AppLogger
 ) {
@@ -36,7 +38,12 @@ class PetNotificationsCoordinator @Inject constructor(
     fun observeNotificationsEnabled(): Flow<Boolean> =
         settingsRepository.observeNotificationsEnabled()
 
-    fun scheduleAlarm(pet: Pet, notificationsEnabled: Boolean) {
+    suspend fun scheduleAlarm(pet: Pet, notificationsEnabled: Boolean) {
+        if (petRepository.getPetById(pet.id).getOrNull() == null) {
+            petAlarmManager.cancelCheck(pet.id)
+            logger.w(TAG, "Skip alarm scheduling: pet ${pet.id} absent locally")
+            return
+        }
         val livePet = calculateLiveStatsUseCase(pet, clock.currentTimeMillis())
         petAlarmManager.cancelCheck(livePet.id)
         petAlarmManager.scheduleSmartAlarm(

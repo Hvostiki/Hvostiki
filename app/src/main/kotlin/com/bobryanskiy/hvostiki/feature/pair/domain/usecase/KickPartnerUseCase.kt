@@ -50,7 +50,7 @@ class KickPartnerUseCase @Inject constructor(
             return DomainResult.Failure(PairError.PairNotFound)
         }
 
-        val kickResult = pairRepository.kickPartner(pairId, callerId)
+        val kickResult = pairRepository.kickPartner(pairId)
         if (kickResult is DomainResult.Failure) {
             logger.e(TAG, "Failed to kick guest from pair $pairId")
             return kickResult

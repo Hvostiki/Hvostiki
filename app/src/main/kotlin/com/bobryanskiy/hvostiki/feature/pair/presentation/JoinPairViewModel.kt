@@ -73,6 +73,7 @@ class JoinPairViewModel @Inject constructor(
     }
 
     fun submitInviteCode(inviteCode: String) {
+        isResuming = false
         viewModelScope.launch {
             val guestId = userRepository.getCurrentUserId()
             if (guestId == null) {
@@ -217,7 +218,6 @@ class JoinPairViewModel @Inject constructor(
     }
 
     fun resetState() {
-        viewModelScope.launch { sessionRepository.clearPendingPairId() }
         pairObservationJob?.cancel()
         pairObservationJob = null
         currentPairId = null

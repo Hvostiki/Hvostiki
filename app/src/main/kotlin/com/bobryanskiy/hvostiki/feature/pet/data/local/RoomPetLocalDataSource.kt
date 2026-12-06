@@ -2,6 +2,7 @@ package com.bobryanskiy.hvostiki.feature.pet.data.local
 
 import com.bobryanskiy.hvostiki.core.domain.model.DeathCause
 import com.bobryanskiy.hvostiki.core.domain.model.PetLifeStatus
+import com.bobryanskiy.hvostiki.core.domain.model.SyncStatus
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -26,32 +27,32 @@ class RoomPetLocalDataSource @Inject constructor(
         cleanliness: Int,
         happiness: Int,
         timestamp: Long
-    ) = petDao.updateStats(petId, hunger, energy, cleanliness, happiness, timestamp)
+    ) = petDao.updateStats(petId, hunger, energy, cleanliness, happiness, timestamp, SyncStatus.PENDING)
 
     override suspend fun updateLifeState(
         petId: String,
         status: PetLifeStatus,
         deathCause: DeathCause?,
         timestamp: Long
-    ) = petDao.updateLifeState(petId, status, deathCause, timestamp)
+    ) = petDao.updateLifeState(petId, status, deathCause, timestamp, SyncStatus.PENDING)
 
     override suspend fun updatePairId(petId: String, pairId: String?, timestamp: Long) =
-        petDao.updatePairId(petId, pairId, timestamp)
+        petDao.updatePairId(petId, pairId, timestamp, SyncStatus.PENDING)
 
     override suspend fun updateName(petId: String, name: String, timestamp: Long) =
-        petDao.updateName(petId, name, timestamp)
+        petDao.updateName(petId, name, timestamp, SyncStatus.PENDING)
 
     override suspend fun deletePet(petId: String) = petDao.deletePet(petId)
     override suspend fun deleteAll() = petDao.deleteAll()
 
-    override suspend fun getPendingPets(): List<PetEntity> = petDao.getPendingPets()
+    override suspend fun getPendingPets(): List<PetEntity> = petDao.getPetsWithStatus(SyncStatus.PENDING)
     override suspend fun getPetsByOwner(ownerId: String): List<PetEntity> = petDao.getPetsByOwner(ownerId)
-    override suspend fun getAllActivePets(): List<PetEntity> = petDao.getAllActivePets()
+    override suspend fun getAllActivePets(): List<PetEntity> = petDao.getPetsByLifeStatus(PetLifeStatus.NORMAL)
 
-    override suspend fun markSynced(petId: String) = petDao.markSynced(petId)
-    override suspend fun markPending(petId: String) = petDao.markPending(petId)
-    override suspend fun markAllPending() = petDao.markAllPending()
+    override suspend fun markSynced(petId: String) = petDao.setSyncStatus(petId, SyncStatus.SYNCED)
+    override suspend fun markPending(petId: String) = petDao.setSyncStatus(petId, SyncStatus.PENDING)
+    override suspend fun markAllPending() = petDao.markAll(SyncStatus.SYNCED, SyncStatus.PENDING)
 
     override suspend fun migrateOwnerUserId(oldOwnerId: String?, newOwnerId: String, timestamp: Long) =
-        petDao.migrateOwnerUserId(oldOwnerId, newOwnerId, timestamp)
+        petDao.migrateOwnerUserId(oldOwnerId, newOwnerId, timestamp, SyncStatus.PENDING)
 }

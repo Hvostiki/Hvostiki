@@ -1,32 +1,20 @@
-# Общие правила
+# Атрибуты для рефлексии и читаемых stacktrace
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
 -keepattributes SourceFile,LineNumberTable
--keep public class * extends android.app.Application
--keep public class * extends android.app.Activity
--keep public class * extends android.app.Service
 
-# Kotlin
+# Kotlin metadata
 -keep class kotlin.Metadata { *; }
 -keepclassmembers class **$WhenMappings { <fields>; }
 
-# Coroutines
+# Coroutines service-loader factories
 -keepnames class kotlinx.coroutines.internal.MainDispatcherFactory {}
 -keepnames class kotlinx.coroutines.CoroutineExceptionHandler {}
 
-# Hilt
--keep class dagger.hilt.** { *; }
--keep class javax.inject.** { *; }
--keep class * extends dagger.hilt.android.internal.managers.ViewComponentManager$FragmentContextWrapper { *; }
+# Firestore DTO: CustomClassMapper ходит рефлексией по полям и пустому конструктору
+-keepclassmembers class com.bobryanskiy.hvostiki.**.data.remote.**Dto {
+    <fields>;
+    <init>();
+}
 
-# Room
--keep class * extends androidx.room.RoomDatabase
--keep @androidx.room.Entity class *
-
-# Firebase
--keep class com.google.firebase.** { *; }
+# Hilt/Room/Firebase/serialization несут собственные consumer-rules — дубли не нужны
 -dontwarn com.google.firebase.**
-
-# Firestore DTO: рефлексия по @PropertyName, реальные пакеты feature.*.data.remote
--keep class com.bobryanskiy.hvostiki.**.data.remote.** { *; }
-# Доменные модели
--keep class com.bobryanskiy.hvostiki.core.domain.model.** { *; }

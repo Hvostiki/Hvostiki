@@ -8,7 +8,7 @@ import com.bobryanskiy.hvostiki.core.domain.result.UserResult
 import com.bobryanskiy.hvostiki.core.domain.util.Clock
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.bobryanskiy.hvostiki.feature.auth.data.mapper.toDomain
-import com.bobryanskiy.hvostiki.feature.auth.data.remote.UserDto
+import com.bobryanskiy.hvostiki.feature.auth.data.mapper.toDto
 import com.bobryanskiy.hvostiki.feature.auth.data.remote.UserRemoteDataSource
 import com.bobryanskiy.hvostiki.feature.auth.domain.UserRepository
 import com.google.firebase.auth.FirebaseAuth
@@ -42,6 +42,15 @@ class UserRepositoryImpl @Inject constructor(
 
     override fun getCurrentUserId(): String? = auth.currentUser?.uid
 
+    override suspend fun getUser(uid: String): UserResult<User?> = try {
+        DomainResult.Success(remote.getUser(uid)?.toDomain())
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        logger.w(TAG, "Failed to get user $uid", e)
+        DomainResult.Failure(mapToUserError(e))
+    }
+
     override fun observeUser(uid: String): Flow<User?> =
         remote.observeUser(uid)
             .map { dto -> dto?.toDomain() }
@@ -55,7 +64,13 @@ class UserRepositoryImpl @Inject constructor(
         if (remote.userExists(uid)) {
             logger.d(TAG, "User doc already exists: $uid")
         } else {
-            remote.createUser(uid, UserDto(uid = uid, createdAt = clock.currentTimeMillis()))
+            remote.createUser(uid, User(
+                uid = uid,
+                createdAt = clock.currentTimeMillis(),
+                nickname = null,
+                activePetId = null,
+                activePairId = null
+            ).toDto())
         }
         DomainResult.Success(Unit)
     } catch (e: CancellationException) {
@@ -65,13 +80,23 @@ class UserRepositoryImpl @Inject constructor(
         DomainResult.Failure(mapToUserError(e))
     }
 
-    override suspend fun updateUserSession(
+    override suspend fun updateUserSession(uid: String, petId: String?, pairId: String?): UserResult<Unit> =
+        sessionWrite(uid, "✅ User session updated: petId=$petId, pairId=$pairId") {
+            remote.updateSession(uid, petId, pairId)
+        }
+
+    override suspend fun updateActivePet(uid: String, petId: String?): UserResult<Unit> =
+        sessionWrite(uid, "✅ Active pet updated: petId=$petId") {
+            remote.updateActivePet(uid, petId)
+        }
+
+    private suspend fun sessionWrite(
         uid: String,
-        petId: String?,
-        pairId: String?
+        logSuccess: String,
+        block: suspend () -> Unit
     ): UserResult<Unit> = try {
-        remote.updateSession(uid, petId, pairId)
-        logger.d(TAG, "✅ User session updated: petId=$petId, pairId=$pairId")
+        block()
+        logger.d(TAG, logSuccess)
         DomainResult.Success(Unit)
     } catch (e: CancellationException) {
         throw e

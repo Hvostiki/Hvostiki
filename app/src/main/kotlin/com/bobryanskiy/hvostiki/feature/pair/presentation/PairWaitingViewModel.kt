@@ -98,8 +98,23 @@ class PairWaitingViewModel @Inject constructor(
                             }
                             _uiState.value = PairWaitingUiState.Error(R.string.error_pair_not_found)
                         }
+                        pair.userId1 != userRepository.getCurrentUserId() -> {
+                            logger.w(TAG, "Non-host opened pair waiting screen for $pairId")
+                            _uiState.value = PairWaitingUiState.Error(R.string.error_pair_creator_only)
+                        }
                         pair.status == PairStatus.ACTIVE -> {
                             _uiState.value = PairWaitingUiState.Activated
+                        }
+                        pair.status == PairStatus.PENDING && pair.inviteKey == null -> {
+                            val current = _uiState.value
+                            val requests = if (current is PairWaitingUiState.Waiting)
+                                current.pendingRequests else emptyList()
+                            _uiState.value = PairWaitingUiState.Waiting(
+                                pairId = pair.id,
+                                inviteCode = "",
+                                expiresAt = 0L,
+                                pendingRequests = requests
+                            )
                         }
                         pair.inviteKey != null && _uiState.value !is PairWaitingUiState.Activated -> {
                             val current = _uiState.value
@@ -120,7 +135,7 @@ class PairWaitingViewModel @Inject constructor(
     private fun observeRequests() {
         requestsJob = viewModelScope.launch {
             observeRequestsUseCase(pairId)
-                .catch { /* ignore */ }
+                .catch { e -> logger.w(TAG, "observeRequests failed for $pairId", e) }
                 .collect { requests ->
                     requests.forEach { request ->
                         if (!_nicknames.value.containsKey(request.guestId)) {
@@ -167,16 +182,24 @@ class PairWaitingViewModel @Inject constructor(
         }
     }
 
-    fun rejectRequest(guestId: String) {
+    fun rejectRequest() {
         val callerId = userRepository.getCurrentUserId() ?: return
         viewModelScope.launch {
-            when (val result = rejectRequestUseCase(pairId, guestId, callerId)) {
+            when (val result = rejectRequestUseCase(pairId, callerId)) {
                 is DomainResult.Success -> { /* Firestore сам обновит список */ }
                 is DomainResult.Failure -> {
                     _uiState.value = PairWaitingUiState.Error(result.error.toUiErrorStringRes())
                 }
             }
         }
+    }
+
+    fun retry() {
+        pairJob?.cancel()
+        requestsJob?.cancel()
+        _uiState.value = PairWaitingUiState.Loading
+        observePair()
+        observeRequests()
     }
 
     override fun onCleared() {
