@@ -15,5 +15,10 @@ object PetColumns {
     const val CLEANLINESS = "cleanliness"
     const val HAPPINESS = "happiness"
     const val UPDATED_AT = "updated_at"
+    const val HUNGER_ANCHOR = "hunger_anchor"
+    const val ENERGY_ANCHOR = "energy_anchor"
+    const val CLEANLINESS_ANCHOR = "cleanliness_anchor"
+    const val HAPPINESS_ANCHOR = "happiness_anchor"
+    const val DIED_AT = "died_at"
     const val SYNC_STATUS = "sync_status"
 }

@@ -20,13 +20,32 @@ data class PetStats(
     val energy: Int,
     val cleanliness: Int,
     val happiness: Int,
-    val updatedAt: Long
+    val updatedAt: Long,
+    val hungerAnchor: Long = updatedAt,
+    val energyAnchor: Long = updatedAt,
+    val cleanlinessAnchor: Long = updatedAt,
+    val happinessAnchor: Long = updatedAt
 ) {
     /**
      * Применяет действие к статам.
      * Константы баланса теперь приходят извне через GameBalanceConfig.
      */
     fun applyAction(
+        action: PetAction,
+        currentTime: Long,
+        config: GameBalanceConfig
+    ): PetStats {
+
+        val base = copy(
+            hungerAnchor = hungerAnchor + DecayMath.consumedMs(hungerAnchor, currentTime, config.secondsPerHungerPoint),
+            energyAnchor = energyAnchor + DecayMath.consumedMs(energyAnchor, currentTime, config.secondsPerEnergyPoint),
+            cleanlinessAnchor = cleanlinessAnchor + DecayMath.consumedMs(cleanlinessAnchor, currentTime, config.secondsPerCleanlinessPoint),
+            happinessAnchor = happinessAnchor + DecayMath.consumedMs(happinessAnchor, currentTime, config.secondsPerHappinessPoint)
+        )
+        return base.whenApply(action, currentTime, config)
+    }
+
+    private fun whenApply(
         action: PetAction,
         currentTime: Long,
         config: GameBalanceConfig
@@ -61,7 +80,8 @@ data class PetStats(
 
 data class PetLifeState(
     val status: PetLifeStatus,
-    val deathCause: DeathCause? = null
+    val deathCause: DeathCause? = null,
+    val diedAt: Long? = null
 ) {
     fun isTerminal(): Boolean = status == PetLifeStatus.DEAD
 }
@@ -79,5 +99,5 @@ enum class DeathCause {
 }
 
 enum class SyncStatus {
-    PENDING, SYNCED
+    PENDING, SYNCED, FAILED
 }

@@ -45,6 +45,9 @@ class PetSyncManager @Inject constructor(
     /**
      * Overload for manual sync (syncPetById) where we already have localEntity.
      */
+fun newerOf(remote: PetEntity, local: PetEntity?): PetEntity =
+    if (local == null || remote.updatedAt > local.updatedAt) remote else local
+
     suspend fun resolveConflict(
         petId: String,
         remoteDto: PetDto?,
@@ -97,6 +100,7 @@ class PetSyncManager @Inject constructor(
                 is DomainResult.Failure -> when (val error = result.error) {
                     is SyncError.PermanentError -> {
                         permanentFailures++
+                        local.markFailed(id)
                         logger.e(TAG, "Permanent sync failure for $id: ${error.reason}")
                     }
                     else -> {

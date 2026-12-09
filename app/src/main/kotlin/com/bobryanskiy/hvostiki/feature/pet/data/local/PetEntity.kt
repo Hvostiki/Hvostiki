@@ -34,5 +34,10 @@ data class PetEntity(
     @ColumnInfo(name = PetColumns.HAPPINESS) val happiness: Int,
 
     @ColumnInfo(name = PetColumns.UPDATED_AT) val updatedAt: Long,
+    @ColumnInfo(name = PetColumns.HUNGER_ANCHOR) val hungerAnchor: Long,
+    @ColumnInfo(name = PetColumns.ENERGY_ANCHOR) val energyAnchor: Long,
+    @ColumnInfo(name = PetColumns.CLEANLINESS_ANCHOR) val cleanlinessAnchor: Long,
+    @ColumnInfo(name = PetColumns.HAPPINESS_ANCHOR) val happinessAnchor: Long,
+    @ColumnInfo(name = PetColumns.DIED_AT) val diedAt: Long?,
     @ColumnInfo(name = PetColumns.SYNC_STATUS) val syncStatus: SyncStatus = SyncStatus.SYNCED
 )

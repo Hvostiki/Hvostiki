@@ -100,6 +100,7 @@ android {
         abortOnError = true
         checkReleaseBuilds = true
         warningsAsErrors = false
+        disable += "RemoveWorkManagerInitializer"
         disable += "GoogleAppIndexingWarning"
         disable += "NewerVersionAvailable"
         disable += "GradleDependency"
@@ -121,6 +122,13 @@ detekt {
 }
 
 dependencies {
+    constraints {
+        // Workaround https://github.com/google/dagger/issues/5415:
+        // Hilt 2.61 читает metadata <= 2.4, Kotlin 2.5 пишет 2.5.
+        // Constraint срабатывает только когда процессор уже тянет kotlin-metadata-jvm.
+        ksp(libs.kotlin.metadata)
+    }
+
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.hilt.common)
@@ -152,7 +160,6 @@ dependencies {
     implementation(libs.androidx.hilt.work)
     ksp(libs.androidx.hilt.compiler)
     ksp(libs.hilt.compiler)
-    ksp(libs.kotlin.metadata)
 
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)

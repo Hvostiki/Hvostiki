@@ -1,10 +1,8 @@
 package com.bobryanskiy.hvostiki.feature.pet.domain.usecase
 
 import com.bobryanskiy.hvostiki.core.domain.error.PetError
-import com.bobryanskiy.hvostiki.core.domain.model.GameBalanceConfig
 import com.bobryanskiy.hvostiki.core.domain.model.PetAction
 import com.bobryanskiy.hvostiki.core.domain.model.PetLifeStatus
-import com.bobryanskiy.hvostiki.core.domain.model.PetStats
 import com.bobryanskiy.hvostiki.core.domain.repository.BalanceConfigRepository
 import com.bobryanskiy.hvostiki.core.domain.result.DomainResult
 import com.bobryanskiy.hvostiki.core.domain.result.PetResult
@@ -33,11 +31,13 @@ class ApplyPetActionUseCase @Inject constructor(
 
         val currentTime = clock.currentTimeMillis()
         val livePet = calculateLiveStatsUseCase(pet, currentTime)
-        val newStats = livePet.stats.applyAction(action, currentTime, config)
-
-        if (wouldCauseDeath(newStats, config)) {
-            return DomainResult.Failure(PetError.ActionWouldKillPet)
-        }
+        val applied = livePet.stats.applyAction(action, currentTime, config)
+        val newStats = applied.copy(
+            hunger = applied.hunger.coerceAtLeast(1),
+            energy = applied.energy.coerceAtLeast(1),
+            cleanliness = applied.cleanliness.coerceAtLeast(1),
+            happiness = applied.happiness.coerceAtLeast(1),
+        )
         val newState = evaluateStateUseCase(newStats)
 
         val statsResult = petRepository.updateStats(
@@ -45,18 +45,14 @@ class ApplyPetActionUseCase @Inject constructor(
             hunger = newStats.hunger,
             energy = newStats.energy,
             cleanliness = newStats.cleanliness,
-            happiness = newStats.happiness
+            happiness = newStats.happiness,
+            hungerAnchor = newStats.hungerAnchor,
+            energyAnchor = newStats.energyAnchor,
+            cleanlinessAnchor = newStats.cleanlinessAnchor,
+            happinessAnchor = newStats.happinessAnchor
         )
         if (statsResult is DomainResult.Failure) return statsResult
 
         return petRepository.updateCriticalState(petId, newState)
-    }
-
-    private fun wouldCauseDeath(stats: PetStats, config: GameBalanceConfig): Boolean {
-        val threshold = config.deathPreventionThreshold
-        return stats.hunger <= threshold
-                || stats.energy <= threshold
-                || stats.cleanliness <= threshold
-                || stats.happiness <= threshold
     }
 }

@@ -15,7 +15,11 @@ interface PetRepository {
 
     suspend fun createPet(pet: Pet): PetResult<String>
     suspend fun savePet(pet: Pet): PetResult<Unit>
-    suspend fun updateStats(petId: String, hunger: Int, energy: Int, cleanliness: Int, happiness: Int): PetResult<Unit>
+    suspend fun updateStats(petId: String,hunger: Int, energy: Int, cleanliness: Int, happiness: Int,
+                            hungerAnchor: Long,
+                            energyAnchor: Long,
+                            cleanlinessAnchor: Long,
+                            happinessAnchor: Long): PetResult<Unit>
     suspend fun updateCriticalState(petId: String, state: PetLifeState): PetResult<Unit>
     suspend fun updatePairId(petId: String, pairId: String?): PetResult<Unit>
     suspend fun updatePetName(petId: String, name: String): PetResult<Unit>

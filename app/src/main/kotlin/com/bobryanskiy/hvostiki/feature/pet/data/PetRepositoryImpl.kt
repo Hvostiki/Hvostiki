@@ -1,6 +1,7 @@
 package com.bobryanskiy.hvostiki.feature.pet.data
 
 import com.bobryanskiy.hvostiki.core.alarm.PetAlarmManager
+import com.bobryanskiy.hvostiki.core.data.remote.SharedRemoteFlows
 import com.bobryanskiy.hvostiki.core.domain.error.PetError
 import com.bobryanskiy.hvostiki.core.domain.model.Pet
 import com.bobryanskiy.hvostiki.core.domain.model.PetLifeState
@@ -13,6 +14,7 @@ import com.bobryanskiy.hvostiki.core.domain.util.NameLimits
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.bobryanskiy.hvostiki.core.notification.NotificationHelper
 import com.bobryanskiy.hvostiki.core.di.IoDispatcher
+import com.bobryanskiy.hvostiki.core.domain.model.PetLifeStatus
 import com.bobryanskiy.hvostiki.core.domain.repository.SessionRepository
 import com.bobryanskiy.hvostiki.core.domain.result.onFailure
 import com.bobryanskiy.hvostiki.feature.auth.domain.AuthRepository
@@ -68,11 +70,11 @@ class PetRepositoryImpl @Inject constructor(
             logger.e(TAG, "Uncaught sync scope exception", e)
         }
     )
-    private val remotePetFlows = ConcurrentHashMap<String, Flow<PetDto?>>()
-
     companion object {
         private const val TAG = "PetRepo"
     }
+
+    private val remotePetFlows = SharedRemoteFlows<String, PetDto>(syncScope, logger, TAG)
 
 
     override fun observePet(petId: String): Flow<Pet?> = flow {
@@ -89,24 +91,10 @@ class PetRepositoryImpl @Inject constructor(
                         if (dto == null) return@collect
                         val remoteEntity = dto.toEntity(petId).copy(syncStatus = SyncStatus.SYNCED)
                         val localEntity = local.getPet(petId)
-                        if (localEntity == null || remoteEntity.updatedAt > localEntity.updatedAt) {
-                            local.savePet(remoteEntity)
-                        }
+                        local.savePet(petSyncManager.newerOf(remoteEntity, localEntity))
                     }
                 } catch (e: CancellationException) {
                     throw e
-                } catch (e: FirebaseFirestoreException) {
-                    if (e.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
-                        val localEntity = local.getPet(petId)
-                        if (localEntity == null) {
-                            clearPetPointer(petId)
-                        } else {
-                            logger.w(TAG, "Access denied for locally-owned pet $petId, trusting server, cleaning")
-                            cleanupOrphan(petId)
-                        }
-                    } else {
-                        logger.e(TAG, "Firestore observe error for $petId", e)
-                    }
                 } catch (e: Exception) {
                     logger.e(TAG, "Firestore observe error for $petId", e)
                 }
@@ -120,14 +108,8 @@ class PetRepositoryImpl @Inject constructor(
     }.flowOn(io)
 
     private fun sharedRemotePet(petId: String): Flow<PetDto?> =
-        remotePetFlows.getOrPut(petId) {
-            remote.observePet(petId)
-                .onEach { dto -> if (dto == null) reconcileAbsentPet(petId) }
-                .catch { e ->
-                    logger.w(TAG, "Remote pet flow failed for $petId", e)
-                    emit(null)
-                }
-                .shareIn(syncScope, SharingStarted.WhileSubscribed(5_000L), replay = 1)
+        remotePetFlows.get(petId, "pet $petId") {
+            remote.observePet(petId).onEach { dto -> if (dto == null) reconcileAbsentPet(petId) }
         }
 
     private suspend fun reconcileAbsentPet(petId: String) {
@@ -191,18 +173,30 @@ class PetRepositoryImpl @Inject constructor(
         hunger: Int,
         energy: Int,
         cleanliness: Int,
-        happiness: Int
+        happiness: Int,
+        hungerAnchor: Long,
+        energyAnchor: Long,
+        cleanlinessAnchor: Long,
+        happinessAnchor: Long
     ): PetResult<Unit> = execute {
         val now = clock.currentTimeMillis()
-        local.updateStats(petId, hunger, energy, cleanliness, happiness, now)
+        local.updateStats(petId, hunger, energy, cleanliness, happiness,
+            hungerAnchor, energyAnchor, cleanlinessAnchor, happinessAnchor,
+            now)
         if (authRepository.isLoggedIn()) {
-            scheduleStatsSync(petId, hunger, energy, cleanliness, happiness, now)
+            scheduleStatsSync(petId, hunger, energy, cleanliness, happiness,
+                hungerAnchor, energyAnchor, cleanlinessAnchor, happinessAnchor,
+                now)
         }
     }
 
     override suspend fun updateCriticalState(petId: String, state: PetLifeState): PetResult<Unit> = execute {
+        val old = local.getPet(petId)?.toDomain()?.lifeState
+        if (old == state) return@execute
         val now = clock.currentTimeMillis()
-        local.updateLifeState(petId, state.status, state.deathCause, now)
+        val stamped = if (state.status == PetLifeStatus.DEAD && state.diedAt == null)
+            state.copy(diedAt = now) else state
+        local.updateLifeState(petId, stamped.status, stamped.deathCause, stamped.diedAt, now)
         if (authRepository.isLoggedIn()) {
             val dto = local.getPet(petId)?.toDto()
             if (dto != null) scheduleSync(petId, dto)
@@ -286,9 +280,14 @@ class PetRepositoryImpl @Inject constructor(
 
     override suspend fun syncPetsForOwner(ownerId: String): PetResult<List<Pet>> = execute {
         val pairs: List<Pair<String, PetDto>> = remote.getPetsByOwner(ownerId)
-        val entities = pairs.map { [id, dto] -> dto.toEntity(id).copy(syncStatus = SyncStatus.SYNCED) }
-        entities.forEach { local.savePet(it) }
-        entities.map { it.toDomain() }
+        pairs.map { [id, dto] ->
+            val remoteEntity = dto.toEntity(id).copy(syncStatus = SyncStatus.SYNCED)
+            val localEntity = local.getPet(id)
+            val merged = if (localEntity == null) remoteEntity
+                else petSyncManager.resolveConflict(id, dto, localEntity)
+            local.savePet(merged)
+            merged.toDomain()
+        }
     }
 
     override suspend fun syncPetById(petId: String): PetResult<Pet> = execute {
@@ -329,11 +328,17 @@ class PetRepositoryImpl @Inject constructor(
         energy: Int,
         cleanliness: Int,
         happiness: Int,
+        hungerAnchor: Long,
+        energyAnchor: Long,
+        cleanlinessAnchor: Long,
+        happinessAnchor: Long,
         updatedAt: Long
     ) {
         syncScope.launch {
             try {
-                remote.updatePetStats(petId, hunger, energy, cleanliness, happiness, updatedAt)
+                remote.updatePetStats(petId, hunger, energy, cleanliness, happiness,
+                    hungerAnchor, energyAnchor, cleanlinessAnchor, happinessAnchor,
+                    updatedAt)
                 local.markSynced(petId)
             } catch (e: Exception) {
                 logger.w(TAG, "Remote updateStats failed", e)

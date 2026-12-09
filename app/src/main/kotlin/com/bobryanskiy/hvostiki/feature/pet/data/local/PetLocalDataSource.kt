@@ -20,6 +20,10 @@ interface PetLocalDataSource {
         energy: Int,
         cleanliness: Int,
         happiness: Int,
+        hungerAnchor: Long,
+        energyAnchor: Long,
+        cleanlinessAnchor: Long,
+        happinessAnchor: Long,
         timestamp: Long
     )
 
@@ -27,6 +31,7 @@ interface PetLocalDataSource {
         petId: String,
         status: PetLifeStatus,
         deathCause: DeathCause?,
+        diedAt: Long?,
         timestamp: Long
     )
 
@@ -41,6 +46,7 @@ interface PetLocalDataSource {
 
     suspend fun markSynced(petId: String)
     suspend fun markPending(petId: String)
+    suspend fun markFailed(petId: String)
     suspend fun markAllPending(): Int
 
     suspend fun migrateOwnerUserId(oldOwnerId: String?, newOwnerId: String, timestamp: Long)

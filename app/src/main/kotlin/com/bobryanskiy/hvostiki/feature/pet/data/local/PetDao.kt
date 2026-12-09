@@ -31,6 +31,10 @@ interface PetDao {
             ${PetColumns.CLEANLINESS} = :cleanliness, 
             ${PetColumns.HAPPINESS} = :happiness, 
             ${PetColumns.UPDATED_AT} = :timestamp, 
+            ${PetColumns.HUNGER_ANCHOR} = :hungerAnchor,
+            ${PetColumns.ENERGY_ANCHOR} = :energyAnchor,
+            ${PetColumns.CLEANLINESS_ANCHOR} = :cleanlinessAnchor,
+            ${PetColumns.HAPPINESS_ANCHOR} = :happinessAnchor,
             ${PetColumns.SYNC_STATUS} = :syncStatus
         WHERE ${PetColumns.ID} = :petId
     """)
@@ -40,6 +44,10 @@ interface PetDao {
         energy: Int,
         cleanliness: Int,
         happiness: Int,
+        hungerAnchor: Long,
+        energyAnchor: Long,
+        cleanlinessAnchor: Long,
+        happinessAnchor: Long,
         timestamp: Long,
         syncStatus: SyncStatus
     )
@@ -48,6 +56,7 @@ interface PetDao {
         UPDATE ${PetColumns.PETS} SET 
             ${PetColumns.LIFE_STATUS} = :status,
             ${PetColumns.DEATH_CAUSE} = :deathCause,
+            ${PetColumns.DIED_AT} = :diedAt,
             ${PetColumns.UPDATED_AT} = :timestamp, 
             ${PetColumns.SYNC_STATUS} = :syncStatus
         WHERE ${PetColumns.ID} = :petId
@@ -56,6 +65,7 @@ interface PetDao {
         petId: String,
         status: PetLifeStatus,
         deathCause: DeathCause?,
+        diedAt: Long?,
         timestamp: Long,
         syncStatus: SyncStatus
     )

@@ -16,10 +16,15 @@ object PetKeys {
     const val STATS_CLEANLINESS = "cleanliness"
     const val STATS_HAPPINESS = "happiness"
     const val STATS_UPDATED_AT = "updated_at"
+    const val STATS_HUNGER_ANCHOR = "hunger_anchor"
+    const val STATS_ENERGY_ANCHOR = "energy_anchor"
+    const val STATS_CLEANLINESS_ANCHOR = "cleanliness_anchor"
+    const val STATS_HAPPINESS_ANCHOR = "happiness_anchor"
 
     const val LIFE_STATE = "life_state"
     const val LIFE_STATE_STATUS = "life_status"
     const val LIFE_STATE_DEATH_CAUSE = "death_cause"
+    const val LIFE_STATE_DIED_AT = "died_at"
 }
 
 object PairKeys {

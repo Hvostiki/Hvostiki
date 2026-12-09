@@ -46,16 +46,26 @@ data class StatsDto(
     @get:PropertyName(PetKeys.STATS_HAPPINESS) @set:PropertyName(PetKeys.STATS_HAPPINESS)
     var happiness: Int = 80,
     @get:PropertyName(PetKeys.STATS_UPDATED_AT) @set:PropertyName(PetKeys.STATS_UPDATED_AT)
-    var updatedAt: Long = 0L
+    var updatedAt: Long = 0L,
+    @get:PropertyName(PetKeys.STATS_HUNGER_ANCHOR) @set:PropertyName(PetKeys.STATS_HUNGER_ANCHOR)
+    var hungerAnchor: Long? = null,
+    @get:PropertyName(PetKeys.STATS_ENERGY_ANCHOR) @set:PropertyName(PetKeys.STATS_ENERGY_ANCHOR)
+    var energyAnchor: Long? = null,
+    @get:PropertyName(PetKeys.STATS_CLEANLINESS_ANCHOR) @set:PropertyName(PetKeys.STATS_CLEANLINESS_ANCHOR)
+    var cleanlinessAnchor: Long? = null,
+    @get:PropertyName(PetKeys.STATS_HAPPINESS_ANCHOR) @set:PropertyName(PetKeys.STATS_HAPPINESS_ANCHOR)
+    var happinessAnchor: Long? = null
 ) {
-    constructor() : this(80, 80, 80, 80, 0L)
+    constructor() : this(80, 80, 80, 80, 0L, null, null, null, null)
 }
 
 data class LifeStateDto(
     @get:PropertyName(PetKeys.LIFE_STATE_STATUS) @set:PropertyName(PetKeys.LIFE_STATE_STATUS)
     var lifeStatus: String = "NORMAL",
     @get:PropertyName(PetKeys.LIFE_STATE_DEATH_CAUSE) @set:PropertyName(PetKeys.LIFE_STATE_DEATH_CAUSE)
-    var deathCause: String? = null
+    var deathCause: String? = null,
+    @get:PropertyName(PetKeys.LIFE_STATE_DIED_AT) @set:PropertyName(PetKeys.LIFE_STATE_DIED_AT)
+    var diedAt: Long? = null
 ) {
-    constructor() : this("NORMAL", null)
+    constructor() : this("NORMAL", null, null)
 }

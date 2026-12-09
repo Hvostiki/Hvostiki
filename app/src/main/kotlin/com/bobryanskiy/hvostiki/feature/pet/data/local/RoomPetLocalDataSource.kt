@@ -26,15 +26,22 @@ class RoomPetLocalDataSource @Inject constructor(
         energy: Int,
         cleanliness: Int,
         happiness: Int,
+        hungerAnchor: Long,
+        energyAnchor: Long,
+        cleanlinessAnchor: Long,
+        happinessAnchor: Long,
         timestamp: Long
-    ) = petDao.updateStats(petId, hunger, energy, cleanliness, happiness, timestamp, SyncStatus.PENDING)
+    ) = petDao.updateStats(
+        petId, hunger, energy, cleanliness, happiness, hungerAnchor, energyAnchor, cleanlinessAnchor, happinessAnchor,
+        timestamp, SyncStatus.PENDING)
 
     override suspend fun updateLifeState(
         petId: String,
         status: PetLifeStatus,
         deathCause: DeathCause?,
+        diedAt: Long?,
         timestamp: Long
-    ) = petDao.updateLifeState(petId, status, deathCause, timestamp, SyncStatus.PENDING)
+    ) = petDao.updateLifeState(petId, status, deathCause, diedAt, timestamp, SyncStatus.PENDING)
 
     override suspend fun updatePairId(petId: String, pairId: String?, timestamp: Long) =
         petDao.updatePairId(petId, pairId, timestamp, SyncStatus.PENDING)
@@ -50,6 +57,7 @@ class RoomPetLocalDataSource @Inject constructor(
     override suspend fun getAllActivePets(): List<PetEntity> = petDao.getPetsByLifeStatus(PetLifeStatus.NORMAL)
 
     override suspend fun markSynced(petId: String) = petDao.setSyncStatus(petId, SyncStatus.SYNCED)
+    override suspend fun markFailed(petId: String) = petDao.setSyncStatus(petId, SyncStatus.FAILED)
     override suspend fun markPending(petId: String) = petDao.setSyncStatus(petId, SyncStatus.PENDING)
     override suspend fun markAllPending() = petDao.markAll(SyncStatus.SYNCED, SyncStatus.PENDING)
 

@@ -38,6 +38,11 @@ fun PetDto.toEntity(petId: String): PetEntity {
         cleanliness = s.cleanliness,
         happiness = s.happiness,
         updatedAt = s.updatedAt,
+        hungerAnchor = s.hungerAnchor ?: s.updatedAt,
+        energyAnchor = s.energyAnchor ?: s.updatedAt,
+        cleanlinessAnchor = s.cleanlinessAnchor ?: s.updatedAt,
+        happinessAnchor = s.happinessAnchor ?: s.updatedAt,
+        diedAt = l.diedAt,
         syncStatus = SyncStatus.SYNCED
     )
 }
@@ -60,11 +65,16 @@ fun PetEntity.toDomain(): Pet = Pet(
         energy = energy,
         cleanliness = cleanliness,
         happiness = happiness,
-        updatedAt = updatedAt
+        updatedAt = updatedAt,
+        hungerAnchor = hungerAnchor,
+        energyAnchor = energyAnchor,
+        cleanlinessAnchor = cleanlinessAnchor,
+        happinessAnchor = happinessAnchor
     ),
     lifeState = PetLifeState(
         status = lifeStatus,
-        deathCause = deathCause
+        deathCause = deathCause,
+        diedAt= diedAt
     )
 )
 
@@ -84,11 +94,16 @@ fun PetEntity.toDto(): PetDto = PetDto(
         energy = energy,
         cleanliness = cleanliness,
         happiness = happiness,
-        updatedAt = updatedAt
+        updatedAt = updatedAt,
+        hungerAnchor = hungerAnchor,
+        energyAnchor = energyAnchor,
+        cleanlinessAnchor = cleanlinessAnchor,
+        happinessAnchor = happinessAnchor
     ),
     lifeState = LifeStateDto(
         lifeStatus = lifeStatus.name,
-        deathCause = deathCause?.name
+        deathCause = deathCause?.name,
+        diedAt = diedAt
     )
 )
 
@@ -109,14 +124,16 @@ fun Pet.toEntity(): PetEntity = PetEntity(
     cleanliness = stats.cleanliness,
     happiness = stats.happiness,
     updatedAt = stats.updatedAt,
+    hungerAnchor = stats.hungerAnchor,
+    energyAnchor = stats.energyAnchor,
+    cleanlinessAnchor = stats.cleanlinessAnchor,
+    happinessAnchor = stats.happinessAnchor,
+    diedAt = lifeState.diedAt,
     syncStatus = SyncStatus.SYNCED
 )
 
-/**
- * Безопасный парсинг: неизвестный статус из облака → фолбэк, а не краш.
- */
 private fun String.toLifeStatus(): PetLifeStatus =
-    PetLifeStatus.entries.firstOrNull { it.name == this } ?: PetLifeStatus.NORMAL
+    PetLifeStatus.entries.firstOrNull { it.name == this } ?: PetLifeStatus.DEAD
 
 private fun String.toDeathCause(): DeathCause? =
     DeathCause.entries.firstOrNull { it.name == this }

@@ -20,6 +20,10 @@ interface PetRemoteDataSource {
         energy: Int,
         cleanliness: Int,
         happiness: Int,
+        hungerAnchor: Long,
+        energyAnchor: Long,
+        cleanlinessAnchor: Long,
+        happinessAnchor: Long,
         updatedAt: Long
     )
 
@@ -27,6 +31,7 @@ interface PetRemoteDataSource {
         petId: String,
         status: String,
         deathCause: String?,
+        diedAt: Long?,
         updatedAt: Long
     )
 

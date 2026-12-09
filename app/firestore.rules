@@ -38,7 +38,11 @@ service cloud.firestore {
         && stats.energy is int && stats.energy >= 0 && stats.energy <= 100
         && stats.cleanliness is int && stats.cleanliness >= 0 && stats.cleanliness <= 100
         && stats.happiness is int && stats.happiness >= 0 && stats.happiness <= 100
-        && stats.updated_at is int && stats.updated_at > 0;
+        && stats.updated_at is int && stats.updated_at > 0
+        && (!('hunger_anchor' in stats) || (stats.hunger_anchor is int && stats.hunger_anchor > 0 && stats.hunger_anchor <= stats.updated_at))
+        && (!('energy_anchor' in stats) || (stats.energy_anchor is int && stats.energy_anchor > 0 && stats.energy_anchor <= stats.updated_at))
+        && (!('cleanliness_anchor' in stats) || (stats.cleanliness_anchor is int && stats.cleanliness_anchor > 0 && stats.cleanliness_anchor <= stats.updated_at))
+        && (!('happiness_anchor' in stats) || (stats.happiness_anchor is int && stats.happiness_anchor > 0 && stats.happiness_anchor <= stats.updated_at));
     }
 
     // DEAD только с причиной, согласованной с нулевым статом (deathThreshold = 0).
@@ -46,9 +50,12 @@ service cloud.firestore {
     function isValidLifeState(state, stats) {
       return (state.life_status == 'NORMAL')
         ? (!('death_cause' in state) || state.death_cause == null)
+          && (!('died_at' in state) || state.died_at == null)
         : (state.life_status == 'DEAD'
           && ('death_cause' in state)
           && state.death_cause != null
+          && (!('died_at' in state) || state.died_at == null
+            || (state.died_at is int && state.died_at > 0))
           && ((state.death_cause == 'HUNGER' && stats.hunger == 0)
             || (state.death_cause == 'EXHAUSTION' && stats.energy == 0)
             || (state.death_cause == 'DISEASE' && stats.cleanliness == 0)
@@ -94,6 +101,13 @@ service cloud.firestore {
         && request.auth.uid == userId
         && request.resource.data.uid == resource.data.uid
         && request.resource.data.created_at == resource.data.created_at
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['nickname', 'active_pet_id', 'active_pair_id'])
+        && (!('active_pet_id' in request.resource.data)
+          || request.resource.data.active_pet_id == null
+          || request.resource.data.active_pet_id is string)
+        && (!('active_pair_id' in request.resource.data)
+          || request.resource.data.active_pair_id == null || request.resource.data.active_pair_id is string)
         && (!('nickname' in request.resource.data)
           || request.resource.data.nickname == null
           || isValidNickname(request.resource.data.nickname));
@@ -130,6 +144,7 @@ service cloud.firestore {
       function pairLinkOkNonNull(pairId) {
         let p = pairData(pairId);
         return p.current_pet_id == petId
+          && p.status in ['PENDING', 'ACTIVE']
           && (p.user_id_1 == request.auth.uid
             || (p.status == 'ACTIVE' && p.user_id_2 == request.auth.uid));
       }
@@ -142,6 +157,7 @@ service cloud.firestore {
       allow list: if isPetOwner() || isCoOwner();
 
       allow create: if isAuthenticated()
+        && request.resource.data.keys().hasOnly(['profile', 'stats', 'life_state'])
         && request.resource.data.profile.owner_user_id == request.auth.uid
         && (!('current_pair_id' in request.resource.data.profile)
           || request.resource.data.profile.current_pair_id == null)

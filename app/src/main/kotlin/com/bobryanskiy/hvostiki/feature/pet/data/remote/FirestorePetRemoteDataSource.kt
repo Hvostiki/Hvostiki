@@ -1,5 +1,6 @@
 package com.bobryanskiy.hvostiki.feature.pet.data.remote
 
+import com.bobryanskiy.hvostiki.core.data.remote.firestoreDocumentFlow
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.bobryanskiy.hvostiki.data.remote.PetKeys
 import com.google.firebase.firestore.FirebaseFirestore
@@ -21,47 +22,13 @@ class FirestorePetRemoteDataSource @Inject constructor(
         private const val TAG = "FirestoreDS"
     }
 
-    override fun observePet(petId: String): Flow<PetDto?> = callbackFlow {
-        logger.d(TAG, "🔗 Attaching Firestore listener for pet: $petId")
-
-        val registration = db.collection(PetKeys.PETS).document(petId)
-            .addSnapshotListener { snapshot, error ->
-                if (error != null) {
-                    if (error.code == FirebaseFirestoreException.Code.PERMISSION_DENIED ||
-                        error.code == FirebaseFirestoreException.Code.NOT_FOUND
-                    ) {
-                        logger.w(TAG, "Pet $petId gone or access lost, terminating observation")
-                        trySend(null)
-                        close()
-                    } else {
-                        logger.w(TAG, "⚠️ Snapshot error for $petId, closing for retry", error)
-                        close(error)
-                    }
-                    return@addSnapshotListener
-                }
-
-                val dto = if (snapshot?.exists() == true) {
-                    try {
-                        snapshot.toObject(PetDto::class.java)
-                    } catch (e: Exception) {
-                        logger.e(TAG, "Failed to parse PetDto for $petId", e)
-                        null
-                    }
-                } else {
-                    null
-                }
-
-                val result = trySend(dto)
-                if (result.isFailure) {
-                    logger.w(TAG, "trySend failed for $petId: ${result.exceptionOrNull()?.message}")
-                }
-            }
-
-        awaitClose {
-            registration.remove()
-            logger.d(TAG, "🔌 Removed Firestore listener for pet: $petId")
-        }
-    }
+    override fun observePet(petId: String): Flow<PetDto?> =
+        firestoreDocumentFlow(
+            ref = db.collection(PetKeys.PETS).document(petId),
+            logger = logger,
+            tag = TAG,
+            label = "pet $petId"
+        ) { it.toObject(PetDto::class.java) }
 
     override suspend fun getPet(petId: String): PetDto? =
         db.collection(PetKeys.PETS).document(petId).get().await().toObject(PetDto::class.java)
@@ -76,6 +43,10 @@ class FirestorePetRemoteDataSource @Inject constructor(
         energy: Int,
         cleanliness: Int,
         happiness: Int,
+        hungerAnchor: Long,
+        energyAnchor: Long,
+        cleanlinessAnchor: Long,
+        happinessAnchor: Long,
         updatedAt: Long
     ) {
         db.collection(PetKeys.PETS).document(petId)
@@ -85,6 +56,10 @@ class FirestorePetRemoteDataSource @Inject constructor(
                     PetKeys.STATS_ENERGY to energy,
                     PetKeys.STATS_CLEANLINESS to cleanliness,
                     PetKeys.STATS_HAPPINESS to happiness,
+                    PetKeys.STATS_HUNGER_ANCHOR to hungerAnchor,
+                    PetKeys.STATS_ENERGY_ANCHOR to energyAnchor,
+                    PetKeys.STATS_CLEANLINESS_ANCHOR to cleanlinessAnchor,
+                    PetKeys.STATS_HAPPINESS_ANCHOR to happinessAnchor,
                     PetKeys.STATS_UPDATED_AT to updatedAt
             )
         ).await()
@@ -94,12 +69,14 @@ class FirestorePetRemoteDataSource @Inject constructor(
         petId: String,
         status: String,
         deathCause: String?,
+        diedAt: Long?,
         updatedAt: Long
     ) {
         db.collection(PetKeys.PETS).document(petId).update(
             mapOf(
                 "${PetKeys.LIFE_STATE}.${PetKeys.LIFE_STATE_STATUS}" to status,
                 "${PetKeys.LIFE_STATE}.${PetKeys.LIFE_STATE_DEATH_CAUSE}" to deathCause,
+                "${PetKeys.LIFE_STATE}.${PetKeys.LIFE_STATE_DIED_AT}" to diedAt,
                 "${PetKeys.STATS}.${PetKeys.STATS_UPDATED_AT}" to updatedAt
             )
         ).await()

@@ -1,5 +1,6 @@
 package com.bobryanskiy.hvostiki.feature.pair.data
 
+import com.bobryanskiy.hvostiki.core.data.remote.SharedRemoteFlows
 import com.bobryanskiy.hvostiki.core.di.IoDispatcher
 import com.bobryanskiy.hvostiki.core.domain.error.PairError
 import com.bobryanskiy.hvostiki.core.domain.model.PairStatus
@@ -58,21 +59,14 @@ class PairRepositoryImpl @Inject constructor(
             logger.e(TAG, "Uncaught pair sync exception", e)
         }
     )
-    private val remotePairFlows = ConcurrentHashMap<String, Flow<PairDto?>>()
+    private val remotePairFlows = SharedRemoteFlows<String, PairDto>(syncScope, logger, TAG)
 
     override fun observePair(pairId: String): Flow<PetPair?> =
         sharedRemotePair(pairId)
             .map { dto -> dto?.toDomain(pairId) }
 
     private fun sharedRemotePair(pairId: String): Flow<PairDto?> =
-        remotePairFlows.getOrPut(pairId) {
-            remote.observePair(pairId)
-                .catch { e ->
-                    logger.w(TAG, "Remote pair flow failed for $pairId", e)
-                    emit(null)
-                }
-                .shareIn(syncScope, SharingStarted.WhileSubscribed(5_000L), replay = 1)
-        }
+        remotePairFlows.get(pairId, "pair $pairId") { remote.observePair(pairId) }
 
     override fun observePendingRequests(pairId: String): Flow<List<PendingRequest>> =
         remote.observePendingRequests(pairId)
