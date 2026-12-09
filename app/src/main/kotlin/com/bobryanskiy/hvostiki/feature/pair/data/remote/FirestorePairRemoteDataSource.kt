@@ -1,21 +1,17 @@
 package com.bobryanskiy.hvostiki.feature.pair.data.remote
 
+import com.bobryanskiy.hvostiki.core.data.remote.firestoreDocumentFlow
 import com.bobryanskiy.hvostiki.core.domain.model.PairStatus
 import com.bobryanskiy.hvostiki.core.domain.util.Clock
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.bobryanskiy.hvostiki.data.remote.PairKeys
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.FirebaseFirestoreException
-import kotlinx.coroutines.channels.awaitClose
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.callbackFlow
-import kotlinx.coroutines.flow.retryWhen
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.time.Duration.Companion.milliseconds
 
 @Singleton
 class FirestorePairRemoteDataSource @Inject constructor(
@@ -26,96 +22,30 @@ class FirestorePairRemoteDataSource @Inject constructor(
 
     companion object {
         private const val TAG = "FirestoreDS"
-        private const val MAX_RETRY_ATTEMPTS = 10L
-        private const val BASE_DELAY_MS = 2_000L
-        private const val MAX_DELAY_MS = 30_000L
     }
 
-    override fun observePair(pairId: String): Flow<PairDto?> = callbackFlow {
-        logger.d(TAG, "🔗 Attaching pair listener: $pairId")
+    override fun observePair(pairId: String): Flow<PairDto?> =
+        firestoreDocumentFlow(
+            ref = db.collection(PairKeys.PAIRS).document(pairId),
+            logger = logger,
+            tag = TAG,
+            label = "pair $pairId"
+        ) { it.toObject(PairDto::class.java) }
 
-        val registration = db.collection(PairKeys.PAIRS).document(pairId)
-            .addSnapshotListener { snapshot, error ->
-                if (error != null) {
-                    if (error.code == FirebaseFirestoreException.Code.PERMISSION_DENIED ||
-                        error.code == FirebaseFirestoreException.Code.NOT_FOUND
-                    ) {
-                        logger.w(TAG, "Pair $pairId gone or access lost, terminating observation")
-                        trySend(null)
-                        close()
-                    } else {
-                        logger.w(TAG, "⚠️ Pair $pairId snapshot error, closing for retry", error)
-                        close(error)
-                    }
-                    return@addSnapshotListener
-                }
-
-                if (snapshot == null || !snapshot.exists()) {
-                    trySend(null)
-                    return@addSnapshotListener
-                }
-                try {
-                    val dto = snapshot.toObject(PairDto::class.java)
-                    logger.d(
-                        TAG,
-                        "📦 Pair update: status=${dto?.status}, userId2=${dto?.userId2}"
-                    )
-                    trySend(dto)
-                } catch (e: Exception) {
-                    logger.e(TAG, "Error parsing PairDto", e)
-                }
+    override fun observePendingRequests(pairId: String): Flow<List<Map<String, Any?>>> =
+        firestoreDocumentFlow(
+            ref = db.collection(PairKeys.PAIRS).document(pairId),
+            logger = logger,
+            tag = TAG,
+            label = "pending requests $pairId"
+        ) { snapshot ->
+            val requestData = snapshot.get(PairKeys.PENDING_REQUEST) as? Map<*, *>
+            if (requestData?.get(PairKeys.PENDING_REQUEST_GUEST_ID) is String) {
+                listOf(requestData.mapKeys { (key, _) -> key.toString() })
+            } else {
+                emptyList()
             }
-
-        awaitClose {
-            registration.remove()
-            logger.d(TAG, "🔌 Removed pair listener: $pairId")
-        }
-    }.retryWhen { cause, attempt ->
-        if (attempt >= MAX_RETRY_ATTEMPTS) {
-            logger.e(TAG, "❌ Max retries for pair $pairId", cause)
-            return@retryWhen false
-        }
-        val delayMs = (BASE_DELAY_MS * (attempt + 1)).coerceAtMost(MAX_DELAY_MS)
-        logger.w(TAG, "🔄 Retrying pair $pairId (attempt ${attempt + 1})")
-        delay(delayMs.milliseconds)
-        true
-    }
-
-    override fun observePendingRequests(pairId: String): Flow<List<Map<String, Any?>>> = callbackFlow {
-        logger.d(TAG, "🔍 Observing pending requests for pair: $pairId")
-
-        val registration = db.collection(PairKeys.PAIRS).document(pairId)
-            .addSnapshotListener { snapshot, error ->
-                if (error != null) {
-                    logger.w(TAG, "⚠️ Pending requests error", error)
-                    trySend(emptyList())
-                    return@addSnapshotListener
-                }
-
-                if (snapshot == null || !snapshot.exists()) {
-                    trySend(emptyList())
-                    return@addSnapshotListener
-                }
-
-                val requestData = snapshot.get(PairKeys.PENDING_REQUEST) as? Map<*, *>
-                val list = if (requestData?.get(PairKeys.PENDING_REQUEST_GUEST_ID) is String) {
-                    listOf(requestData.mapKeys { [key, _] -> key.toString() })
-                } else emptyList()
-
-                trySend(list)
-            }
-
-        awaitClose {
-            registration.remove()
-            logger.d(TAG, "🔌 Removed pending requests listener: $pairId")
-        }
-    }.retryWhen { _, attempt ->
-        if (attempt >= MAX_RETRY_ATTEMPTS) return@retryWhen false
-        val delayMs = (BASE_DELAY_MS * (attempt + 1)).coerceAtMost(MAX_DELAY_MS)
-        logger.w(TAG, "🔄 Retrying pending requests for $pairId")
-        delay(delayMs.milliseconds)
-        true
-    }
+        }.map { it ?: emptyList() }
 
     override suspend fun getPair(pairId: String): PairDto? =
         db.collection(PairKeys.PAIRS).document(pairId).get().await().toObject(PairDto::class.java)

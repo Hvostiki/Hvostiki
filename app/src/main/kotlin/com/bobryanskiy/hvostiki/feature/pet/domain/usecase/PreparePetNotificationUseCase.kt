@@ -7,10 +7,13 @@ import com.bobryanskiy.hvostiki.core.domain.model.PetLifeStatus
 import com.bobryanskiy.hvostiki.core.domain.model.PetNotification
 import com.bobryanskiy.hvostiki.core.domain.model.StatType
 import com.bobryanskiy.hvostiki.core.domain.repository.BalanceConfigRepository
+import com.bobryanskiy.hvostiki.core.domain.util.Clock
 import javax.inject.Inject
 
 class PreparePetNotificationUseCase @Inject constructor(
-    private val balanceConfigRepository: BalanceConfigRepository
+    private val balanceConfigRepository: BalanceConfigRepository,
+    private val calculateLiveStatsUseCase: CalculateLiveStatsUseCase,
+    private val clock: Clock
 ) {
     operator fun invoke(pet: Pet): PetNotification {
         val config = balanceConfigRepository.get()
@@ -26,7 +29,7 @@ class PreparePetNotificationUseCase @Inject constructor(
             )
         }
 
-        val stats = pet.stats
+        val stats = calculateLiveStatsUseCase(pet, clock.currentTimeMillis()).stats
         val statsByType: Map<StatType, Int> = mapOf(
             StatType.HUNGER to stats.hunger,
             StatType.ENERGY to stats.energy,
@@ -51,7 +54,7 @@ class PreparePetNotificationUseCase @Inject constructor(
             key = key,
             isUrgent = isCritical,
             status = pet.lifeState.status,
-            shouldShow = true
+            shouldShow = minStatValue <= config.warningThreshold
         )
     }
 

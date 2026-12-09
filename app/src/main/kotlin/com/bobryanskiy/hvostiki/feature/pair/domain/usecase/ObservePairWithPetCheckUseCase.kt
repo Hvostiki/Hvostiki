@@ -8,9 +8,9 @@ import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.bobryanskiy.hvostiki.feature.auth.domain.UserRepository
 import com.bobryanskiy.hvostiki.feature.pair.domain.PairRepository
 import com.bobryanskiy.hvostiki.feature.pet.domain.PetRepository
-import jakarta.inject.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import javax.inject.Inject
 
 class ObservePairWithPetCheckUseCase @Inject constructor(
     private val pairRepository: PairRepository,

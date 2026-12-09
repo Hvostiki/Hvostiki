@@ -62,14 +62,14 @@ class BalanceConfigRepositoryImpl @Inject constructor(
     }
 
     private fun buildConfigFromRemote(): GameBalanceConfig = GameBalanceConfig(
-        secondsPerHungerPoint = remoteConfig.getLong("seconds_per_hunger_point"),
-        secondsPerEnergyPoint = remoteConfig.getLong("seconds_per_energy_point"),
-        secondsPerCleanlinessPoint = remoteConfig.getLong("seconds_per_cleanliness_point"),
-        secondsPerHappinessPoint = remoteConfig.getLong("seconds_per_happiness_point"),
+        secondsPerHungerPoint = remoteConfig.getLong("seconds_per_hunger_point").coerceAtLeast(1L),
+        secondsPerEnergyPoint = remoteConfig.getLong("seconds_per_energy_point").coerceAtLeast(1L),
+        secondsPerCleanlinessPoint = remoteConfig.getLong("seconds_per_cleanliness_point").coerceAtLeast(1L),
+        secondsPerHappinessPoint = remoteConfig.getLong("seconds_per_happiness_point").coerceAtLeast(1L),
 
         criticalThreshold = remoteConfig.getLong("critical_threshold").toInt(),
         warningThreshold = remoteConfig.getLong("warning_threshold").toInt(),
-        deathThreshold = remoteConfig.getLong("death_threshold").toInt(),
+        deathThreshold = 0,
 
         feedHungerBoost = remoteConfig.getLong("feed_hunger_boost").toInt(),
         feedHappinessBoost = remoteConfig.getLong("feed_happiness_boost").toInt(),
@@ -94,7 +94,8 @@ class BalanceConfigRepositoryImpl @Inject constructor(
 
         lifeStateCheckIntervalMs = remoteConfig.getLong("life_state_check_interval_ms"),
         deathPreventionThreshold = remoteConfig.getLong("death_prevention_threshold").toInt(),
-        inviteValidityMs = remoteConfig.getLong("invite_validity_ms")
+        inviteValidityMs = remoteConfig.getLong("invite_validity_ms").coerceAtMost(900_000L),
+        initialStatValue = remoteConfig.getLong("initial_stat_value").toInt().coerceIn(1, 100)
     )
 
     override fun observe(): Flow<GameBalanceConfig> = _config.asStateFlow()

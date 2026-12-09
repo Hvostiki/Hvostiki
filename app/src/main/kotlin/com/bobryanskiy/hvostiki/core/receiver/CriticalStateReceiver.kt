@@ -4,12 +4,15 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.bobryanskiy.hvostiki.core.alarm.PetAlarmManager
+import com.bobryanskiy.hvostiki.core.domain.model.PetNotification
 import com.bobryanskiy.hvostiki.core.domain.repository.SettingsRepository
 import com.bobryanskiy.hvostiki.core.domain.result.DomainResult
+import com.bobryanskiy.hvostiki.core.domain.util.Clock
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.bobryanskiy.hvostiki.core.notification.NotificationHelper
 import com.bobryanskiy.hvostiki.core.notification.NotificationStringResolver
 import com.bobryanskiy.hvostiki.feature.pet.domain.PetRepository
+import com.bobryanskiy.hvostiki.feature.pet.domain.usecase.CalculateLiveStatsUseCase
 import com.bobryanskiy.hvostiki.feature.pet.domain.usecase.PreparePetNotificationUseCase
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -26,6 +29,10 @@ class CriticalStateReceiver : BroadcastReceiver() {
     lateinit var petRepository: PetRepository
     @Inject
     lateinit var prepareNotificationUseCase: PreparePetNotificationUseCase
+    @Inject
+    lateinit var calculateLiveStatsUseCase: CalculateLiveStatsUseCase
+    @Inject
+    lateinit var clock: Clock
     @Inject
     lateinit var notificationStringResolver: NotificationStringResolver
     @Inject
@@ -67,29 +74,31 @@ class CriticalStateReceiver : BroadcastReceiver() {
 
                         val notificationsEnabled =
                             settingsRepository.observeNotificationsEnabled().first()
+                        val live = calculateLiveStatsUseCase(pet, clock.currentTimeMillis())
 
-                        val notification = prepareNotificationUseCase(pet)
-                        if (notification.shouldShow && notificationsEnabled) {
-                            val title = notificationStringResolver.resolveTitle(notification)
-                            val message = notificationStringResolver.resolveMessage(notification)
-
+                        suspend fun show(notification: PetNotification) {
                             notificationHelper.showPetNotification(
                                 NotificationHelper.NotificationData(
                                     petId = notification.petId,
                                     petName = notification.petName,
-                                    title = title,
-                                    message = message,
+                                    title = notificationStringResolver.resolveTitle(notification),
+                                    message = notificationStringResolver.resolveMessage(notification),
                                     isUrgent = notification.isUrgent,
                                     status = notification.status
                                 )
                             )
-                            logger.d(TAG, "✅ Notification shown for ${pet.profile.name}")
+                            logger.d(TAG, "✅ Notification shown for \${notification.petName}")
+                        }
+                        if (live.lifeState.isTerminal()) {
+                            petRepository.updateCriticalState(petId, live.lifeState)
+                            petAlarmManager.cancelCheck(petId)
+                            if (notificationsEnabled) show(prepareNotificationUseCase.deathEvent(live))
                         } else {
                             logger.d(TAG, "⏭️ Notification not needed for ${pet.profile.name}")
                         }
                         petAlarmManager.scheduleSmartAlarm(
                             petId = petId,
-                            pet = pet,
+                            pet = live,
                             notificationsEnabled = notificationsEnabled
                         )
                     }
