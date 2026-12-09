@@ -5,7 +5,6 @@ import com.bobryanskiy.hvostiki.core.domain.result.DomainResult
 import com.bobryanskiy.hvostiki.core.domain.result.PairResult
 import com.bobryanskiy.hvostiki.core.domain.util.NameLimits
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
-import com.bobryanskiy.hvostiki.core.util.ValidationUtils.getPairNameErrorResId
 import com.bobryanskiy.hvostiki.feature.auth.domain.UserRepository
 import com.bobryanskiy.hvostiki.feature.pair.domain.PairRepository
 import javax.inject.Inject

@@ -87,7 +87,7 @@ class CriticalStateReceiver : BroadcastReceiver() {
                                     status = notification.status
                                 )
                             )
-                            logger.d(TAG, "✅ Notification shown for \${notification.petName}")
+                            logger.d(TAG, "✅ Notification shown for ${notification.petName}")
                         }
                         if (live.lifeState.isTerminal()) {
                             petRepository.updateCriticalState(petId, live.lifeState)

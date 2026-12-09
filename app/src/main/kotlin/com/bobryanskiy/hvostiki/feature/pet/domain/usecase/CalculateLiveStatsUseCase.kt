@@ -1,6 +1,5 @@
 package com.bobryanskiy.hvostiki.feature.pet.domain.usecase
 
-import androidx.compose.ui.util.fastCoerceAtLeast
 import com.bobryanskiy.hvostiki.core.domain.model.DecayMath
 import com.bobryanskiy.hvostiki.core.domain.model.Pet
 import com.bobryanskiy.hvostiki.core.domain.model.PetStats
