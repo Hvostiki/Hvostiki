@@ -9,6 +9,6 @@ class CrashlyticsTree : Timber.Tree() {
         if (priority < Log.INFO) return
         val crashlytics = FirebaseCrashlytics.getInstance()
         crashlytics.log("${tag.orEmpty()}: $message")
-        if (t != null) crashlytics.recordException(t)
+        if (t != null && priority >= Log.ERROR) crashlytics.recordException(t)
     }
 }

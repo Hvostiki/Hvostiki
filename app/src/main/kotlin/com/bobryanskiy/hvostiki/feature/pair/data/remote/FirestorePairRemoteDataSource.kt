@@ -41,7 +41,7 @@ class FirestorePairRemoteDataSource @Inject constructor(
         ) { snapshot ->
             val requestData = snapshot.get(PairKeys.PENDING_REQUEST) as? Map<*, *>
             if (requestData?.get(PairKeys.PENDING_REQUEST_GUEST_ID) is String) {
-                listOf(requestData.mapKeys { (key, _) -> key.toString() })
+                listOf(requestData.mapKeys { [key, _] -> key.toString() })
             } else {
                 emptyList()
             }

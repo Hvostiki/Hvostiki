@@ -108,9 +108,12 @@ interface PetDao {
             ${PetColumns.OWNER_USER_ID} = :newOwnerId,
             ${PetColumns.UPDATED_AT} = :timestamp, 
             ${PetColumns.SYNC_STATUS} = :syncStatus
-        WHERE owner_user_id = :oldOwnerId OR owner_user_id IS NULL
+        WHERE ${PetColumns.OWNER_USER_ID} = :oldOwnerId OR ${PetColumns.OWNER_USER_ID} IS NULL
     """)
     suspend fun migrateOwnerUserId(oldOwnerId: String?, newOwnerId: String, timestamp: Long, syncStatus: SyncStatus)
+
+    @Query("UPDATE ${PetColumns.PETS} SET ${PetColumns.REMOTE_CONFIRMED} = 1 WHERE ${PetColumns.ID} = :petId")
+    suspend fun markRemoteConfirmed(petId: String)
 
     @Query("DELETE FROM ${PetColumns.PETS} WHERE ${PetColumns.ID} = :petId")
     suspend fun deletePet(petId: String)

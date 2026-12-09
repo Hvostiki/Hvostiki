@@ -39,5 +39,6 @@ data class PetEntity(
     @ColumnInfo(name = PetColumns.CLEANLINESS_ANCHOR) val cleanlinessAnchor: Long,
     @ColumnInfo(name = PetColumns.HAPPINESS_ANCHOR) val happinessAnchor: Long,
     @ColumnInfo(name = PetColumns.DIED_AT) val diedAt: Long?,
-    @ColumnInfo(name = PetColumns.SYNC_STATUS) val syncStatus: SyncStatus = SyncStatus.SYNCED
+    @ColumnInfo(name = PetColumns.SYNC_STATUS) val syncStatus: SyncStatus = SyncStatus.SYNCED,
+    @ColumnInfo(name = PetColumns.REMOTE_CONFIRMED) val remoteConfirmed: Boolean = false
 )

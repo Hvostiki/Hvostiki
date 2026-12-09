@@ -43,7 +43,8 @@ fun PetDto.toEntity(petId: String): PetEntity {
         cleanlinessAnchor = s.cleanlinessAnchor ?: s.updatedAt,
         happinessAnchor = s.happinessAnchor ?: s.updatedAt,
         diedAt = l.diedAt,
-        syncStatus = SyncStatus.SYNCED
+        syncStatus = SyncStatus.SYNCED,
+        remoteConfirmed = true
     )
 }
 

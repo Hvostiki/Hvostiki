@@ -57,12 +57,12 @@ fun newerOf(remote: PetEntity, local: PetEntity?): PetEntity =
             remoteDto == null -> {
                 logger.d(TAG, "🆕 Pet $petId not in cloud, creating")
                 remote.upsertPet(petId, localEntity.toDto())
-                localEntity.copy(syncStatus = SyncStatus.SYNCED)
+                localEntity.copy(syncStatus = SyncStatus.SYNCED, remoteConfirmed = true)
             }
             localEntity.updatedAt > (remoteDto.stats?.updatedAt ?: 0L) -> {
                 logger.d(TAG, "⬆️ Local newer, pushing to cloud")
                 remote.upsertPet(petId, localEntity.toDto())
-                localEntity.copy(syncStatus = SyncStatus.SYNCED)
+                localEntity.copy(syncStatus = SyncStatus.SYNCED, remoteConfirmed = true)
             }
             (remoteDto.stats?.updatedAt ?: 0L) > localEntity.updatedAt -> {
                 logger.d(TAG, "⬇️ Remote newer, pulling to local")

@@ -21,4 +21,5 @@ object PetColumns {
     const val HAPPINESS_ANCHOR = "happiness_anchor"
     const val DIED_AT = "died_at"
     const val SYNC_STATUS = "sync_status"
+    const val REMOTE_CONFIRMED = "remote_confirmed"
 }

@@ -3,6 +3,7 @@ package com.bobryanskiy.hvostiki.feature.pair.domain.usecase
 import com.bobryanskiy.hvostiki.core.domain.error.PairError
 import com.bobryanskiy.hvostiki.core.domain.result.DomainResult
 import com.bobryanskiy.hvostiki.core.domain.result.PairResult
+import com.bobryanskiy.hvostiki.core.domain.util.NameLimits
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.bobryanskiy.hvostiki.core.util.ValidationUtils.getPairNameErrorResId
 import com.bobryanskiy.hvostiki.feature.auth.domain.UserRepository
@@ -20,7 +21,8 @@ class CreatePairWithInviteUseCase @Inject constructor(
 
     suspend operator fun invoke(pairName: String, petId: String): PairResult<PairInviteData> {
         val trimmed = pairName.trim()
-        if (getPairNameErrorResId(trimmed) != null) {
+        val forbidden = trimmed.any { it.isISOControl() || it in "<>{}[]\\`" }
+        if (trimmed.length !in NameLimits.PAIR_NAME_MIN..NameLimits.PAIR_NAME_MAX || forbidden) {
             logger.w(TAG, "Pair name validation failed")
             return DomainResult.Failure(PairError.InvalidInput)
         }

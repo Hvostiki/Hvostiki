@@ -39,5 +39,10 @@ class DataStoreSessionRepository @Inject constructor(
 
     override suspend fun clearPendingPairId() { dataStore.edit { it.remove(Keys.PENDING_PAIR_ID) } }
     override suspend fun clearActivePetId() { dataStore.edit { it.remove(Keys.ACTIVE_PET_ID) } }
-    override suspend fun clearAllSessionData() { dataStore.edit { it.clear() } }
+    override suspend fun clearAllSessionData() {
+        dataStore.edit {
+            it.remove(Keys.ACTIVE_PET_ID)
+            it.remove (Keys.PENDING_PAIR_ID)
+        }
+    }
 }

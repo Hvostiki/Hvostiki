@@ -59,6 +59,7 @@ class RoomPetLocalDataSource @Inject constructor(
     override suspend fun markSynced(petId: String) = petDao.setSyncStatus(petId, SyncStatus.SYNCED)
     override suspend fun markFailed(petId: String) = petDao.setSyncStatus(petId, SyncStatus.FAILED)
     override suspend fun markPending(petId: String) = petDao.setSyncStatus(petId, SyncStatus.PENDING)
+    override suspend fun markRemoteConfirmed(petId: String) = petDao.markRemoteConfirmed(petId)
     override suspend fun markAllPending() = petDao.markAll(SyncStatus.SYNCED, SyncStatus.PENDING)
 
     override suspend fun migrateOwnerUserId(oldOwnerId: String?, newOwnerId: String, timestamp: Long) =

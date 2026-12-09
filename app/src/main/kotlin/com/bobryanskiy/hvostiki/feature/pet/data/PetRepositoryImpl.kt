@@ -31,17 +31,15 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -72,9 +70,11 @@ class PetRepositoryImpl @Inject constructor(
     )
     companion object {
         private const val TAG = "PetRepo"
+        private const val DELETE_TIMEOUT_MS = 5_000L
     }
 
     private val remotePetFlows = SharedRemoteFlows<String, PetDto>(syncScope, logger, TAG)
+    private val pendingSyncJobs = ConcurrentHashMap<String, Job>()
 
 
     override fun observePet(petId: String): Flow<Pet?> = flow {
@@ -160,7 +160,8 @@ class PetRepositoryImpl @Inject constructor(
     override suspend fun savePet(pet: Pet): PetResult<Unit> = execute {
         val entity = pet.toEntity().copy(
             syncStatus = SyncStatus.PENDING,
-            updatedAt = clock.currentTimeMillis()
+            updatedAt = clock.currentTimeMillis(),
+            remoteConfirmed = local.getPet(pet.id)?.remoteConfirmed ?: false
         )
         local.savePet(entity)
         if (authRepository.isLoggedIn()) {
@@ -225,24 +226,31 @@ class PetRepositoryImpl @Inject constructor(
 
     override suspend fun deletePet(petId: String): PetResult<Unit> = withContext(io) {
         try {
-            local.deletePet(petId)
-            notificationHelper.cancelPetNotification(petId)
-            if (authRepository.isLoggedIn()) {
-                val ok = withTimeoutOrNull(5_000L.milliseconds) {
+            val entity = local.getPet(petId)
+                ?: return@withContext DomainResult.Failure(PetError.PetNotFound)
+            if (entity.remoteConfirmed) {
+                // пет живёт в облаке (возможно, общий): удаление — серверная транзакция
+                if (!authRepository.isLoggedIn())
+                    return@withContext DomainResult.Failure(PetError.NotAuthenticated)
+                val ok = withTimeoutOrNull(DELETE_TIMEOUT_MS.milliseconds) {
                     try {
                         remote.deletePet(petId)
                         true
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        logger.w(TAG, "Remote delete failed (ignored)", e)
+                        logger.w(TAG, "Remote delete failed", e)
                         false
                     }
                 }
-                if (ok == null) {
-                    logger.w(TAG, "Remote delete timed out (offline?), cloud cleanup later")
-                }
+                if (ok != true) return@withContext DomainResult.Failure(PetError.Network)
+            } else {
+                // локальный-only пет: в облаке его нет; гасим отложенный пуш
+                pendingSyncJobs.remove(petId)?.cancel()
             }
+            local.deletePet(petId)
+            notificationHelper.cancelPetNotification(petId)
+            petAlarmManager.cancelCheck(petId)
             DomainResult.Success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -279,8 +287,7 @@ class PetRepositoryImpl @Inject constructor(
     }
 
     override suspend fun syncPetsForOwner(ownerId: String): PetResult<List<Pet>> = execute {
-        val pairs: List<Pair<String, PetDto>> = remote.getPetsByOwner(ownerId)
-        pairs.map { [id, dto] ->
+        remote.getPetsByOwner(ownerId).map { [id, dto] ->
             val remoteEntity = dto.toEntity(id).copy(syncStatus = SyncStatus.SYNCED)
             val localEntity = local.getPet(id)
             val merged = if (localEntity == null) remoteEntity
@@ -310,14 +317,17 @@ class PetRepositoryImpl @Inject constructor(
 
     override suspend fun syncAllPending(): SyncResult<Int> = petSyncManager.syncPending()
 
-
     private fun scheduleSync(petId: String, dto: PetDto) {
-        syncScope.launch {
+        pendingSyncJobs[petId] = syncScope.launch {
             try {
+                if (local.getPet(petId) == null) return@launch
                 remote.upsertPet(petId, dto)
                 local.markSynced(petId)
+                local.markRemoteConfirmed(petId)
             } catch (e: Exception) {
                 logger.e(TAG, "Sync failed for $petId", e)
+            } finally {
+                pendingSyncJobs.remove(petId)
             }
         }
     }
@@ -373,6 +383,13 @@ class PetRepositoryImpl @Inject constructor(
             DomainResult.Success(block())
         } catch (e: CancellationException) {
             throw e
+        } catch (e: FirebaseFirestoreException) {
+            logger.e(TAG, "Firestore error in local-facing operation", e)
+            DomainResult.Failure(
+                if (e.code == FirebaseFirestoreException.Code.PERMISSION_DENIED ||
+                    e.code == FirebaseFirestoreException.Code.UNAUTHENTICATED
+                    ) PetError.NotAuthenticated else PetError.Network
+            )
         } catch (e: Exception) {
             logger.e(TAG, "CRITICAL DB ERROR", e)
             DomainResult.Failure(PetError.Database)

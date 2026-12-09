@@ -47,6 +47,7 @@ interface PetLocalDataSource {
     suspend fun markSynced(petId: String)
     suspend fun markPending(petId: String)
     suspend fun markFailed(petId: String)
+    suspend fun markRemoteConfirmed(petId: String)
     suspend fun markAllPending(): Int
 
     suspend fun migrateOwnerUserId(oldOwnerId: String?, newOwnerId: String, timestamp: Long)

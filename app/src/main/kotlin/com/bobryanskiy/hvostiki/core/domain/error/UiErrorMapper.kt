@@ -39,11 +39,3 @@ fun UserError.toUiErrorStringRes(): Int = when (this) {
     UserError.Network -> R.string.error_network
     UserError.Unknown -> R.string.error_unknown
 }
-
-fun PairError.toPetError(): PetError = when (this) {
-    PairError.Network -> PetError.Network
-    PairError.NotAuthenticated -> PetError.NotAuthenticated
-    PairError.PairNotFound -> PetError.PairNotFound
-    PairError.SessionNotActive -> PetError.PairNotActive
-    else -> PetError.Unknown
-}
