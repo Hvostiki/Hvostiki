@@ -10,7 +10,7 @@
     <string name="error_unknown">Неизвестная ошибка</string>
 
     <!-- Main Screen -->
-    <string name="welcome_message">Добро пожаловать в Тамагочи!</string>
+    <string name="welcome_message">Добро пожаловать в Хвостики!</string>
     <string name="start_game">Начать игру</string>
     <string name="connect_to_pair">Подключиться к паре</string>
 
@@ -313,4 +313,8 @@
 
     <string name="auth_required_title">Требуется авторизация</string>
     <string name="btn_go_to_login">Перейти ко входу</string>
+    <string name="migration_title">Перенести питомца в аккаунт?</string>
+    <string name="migration_message">На устройстве есть питомец «%1$s», созданный без аккаунта. Перенести его в этот аккаунт или удалить с устройства?</string>
+    <string name="migration_confirm">Перенести</string>
+    <string name="migration_discard">Удалить с устройства</string>
 </resources>

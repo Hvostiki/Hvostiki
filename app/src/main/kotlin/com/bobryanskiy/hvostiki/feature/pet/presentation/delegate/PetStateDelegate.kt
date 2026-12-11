@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 
 /**
  * Делегат presentation-слоя.
@@ -38,26 +39,32 @@ class PetStateDelegate @Inject constructor(
             observePetWithDecayUseCase(petId),
             notificationsCoordinator.observeNotificationsEnabled()
         ) { pet, notificationsEnabled ->
-            if (pet == null) {
-                notificationsCoordinator.cancelAlarm(petId)
-                return@combine PetUiState.Loading
+            pet to notificationsEnabled
+        }
+            .map { [pet, enabled] ->
+                val state = when {
+                    pet == null -> PetUiState.Loading
+                    pet.lifeState.isTerminal() -> PetUiState.GameOver(pet)
+                    else -> PetUiState.Content(pet)
+                }
+                state to enabled
             }
+            .distinctUntilChanged()
+            .onEach { [state, enabled] ->
+                when (state) {
+                    is PetUiState.Content ->
+                        if (enabled) notificationsCoordinator.scheduleAlarm(state.pet, true)
+                        else notificationsCoordinator.cancelAlarm(state.pet.id)
 
-            when {
-                pet.lifeState.isTerminal() -> PetUiState.GameOver(pet)
-                else -> {
-                    if (notificationsEnabled) {
-                        notificationsCoordinator.scheduleAlarm(pet, true)
-                    } else {
-                        notificationsCoordinator.cancelAlarm(pet.id)
-                    }
-                    PetUiState.Content(pet)
+                    is PetUiState.GameOver -> notificationsCoordinator.cancelAlarm(state.pet.id)
+                    else -> notificationsCoordinator.cancelAlarm(petId)
                 }
             }
-        }.catch { e ->
-            logger.e(TAG, "observePet error", e)
-            emit(PetUiState.NotFound)
-        }
+            .map { it.first}
+            .catch {e ->
+                logger.e(TAG, "observePet error", e)
+                emit(PetUiState.NotFound)
+            }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     fun observePairButtonState(petId: String): Flow<PairButtonState> =

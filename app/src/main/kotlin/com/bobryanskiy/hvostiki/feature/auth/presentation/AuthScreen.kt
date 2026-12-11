@@ -179,6 +179,14 @@ fun AuthScreen(
                 onChooseRemote = { viewModel.resolveConflict(chooseLocal = false) }
             )
         }
+        if (uiState is AuthUiState.MigrationOffer) {
+            val offer = uiState as AuthUiState.MigrationOffer
+            MigrationOfferDialog(
+                localPet = offer.localPet,
+                onConfirm = { viewModel.confirmMigrate() },
+                onDiscard = { viewModel.discardLocalPet() }
+            )
+        }
         if (uiState is AuthUiState.Loading) {
             Box(
                 modifier = Modifier
@@ -403,6 +411,27 @@ private fun ConflictResolutionDialog(
             OutlinedButton(onClick = onChooseRemote) {
                 Text(stringResource(R.string.conflict_use_cloud))
             }
+        }
+    )
+}
+
+@Composable
+private fun MigrationOfferDialog(
+    localPet: Pet,
+    onConfirm: () -> Unit,
+    onDiscard: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = { /* выбор обязателен: молчаливых решений нет */ },
+        title = { Text(stringResource(R.string.migration_title)) },
+        text = {
+            Text(stringResource(R.string.migration_message, localPet.profile.name))
+        },
+        confirmButton = {
+            Button(onClick = onConfirm) { Text(stringResource(R.string.migration_confirm)) }
+        },
+        dismissButton = {
+            OutlinedButton(onClick = onDiscard) { Text(stringResource(R.string.migration_discard)) }
         }
     )
 }

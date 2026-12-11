@@ -4,6 +4,7 @@ import com.bobryanskiy.hvostiki.core.data.remote.firestoreDocumentFlow
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.bobryanskiy.hvostiki.data.remote.PetKeys
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Source
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.tasks.await
 import javax.inject.Inject
@@ -28,7 +29,10 @@ class FirestorePetRemoteDataSource @Inject constructor(
         ) { it.toObject(PetDto::class.java) }
 
     override suspend fun getPet(petId: String): PetDto? =
-        db.collection(PetKeys.PETS).document(petId).get().await().toObject(PetDto::class.java)
+        db.collection(PetKeys.PETS).document(petId).get(Source.SERVER).await().toObject(PetDto::class.java)
+
+    override suspend fun getPetCached(petId: String): PetDto? =
+        db.collection(PetKeys.PETS).document(petId).get(Source.CACHE).await().toObject(PetDto::class.java)
 
     override suspend fun upsertPet(petId: String, dto: PetDto) {
         db.collection(PetKeys.PETS).document(petId).set(dto).await()

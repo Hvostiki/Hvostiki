@@ -33,13 +33,15 @@ class PetSyncManager @Inject constructor(
         private const val MAX_RETRIES = 3
         private const val INITIAL_RETRY_DELAY_MS = 1_000L
         private const val MAX_RETRY_DELAY_MS = 10_000L
-        private val PERMANENT_CODES = setOf(
-            FirebaseFirestoreException.Code.PERMISSION_DENIED,
-            FirebaseFirestoreException.Code.NOT_FOUND,
-            FirebaseFirestoreException.Code.INVALID_ARGUMENT,
-            FirebaseFirestoreException.Code.FAILED_PRECONDITION,
-            FirebaseFirestoreException.Code.UNAUTHENTICATED
-        )
+        private val PERMANENT_CODES: Set<FirebaseFirestoreException.Code> by lazy {
+            setOf(
+                FirebaseFirestoreException.Code.PERMISSION_DENIED,
+                FirebaseFirestoreException.Code.NOT_FOUND,
+                FirebaseFirestoreException.Code.INVALID_ARGUMENT,
+                FirebaseFirestoreException.Code.FAILED_PRECONDITION,
+                FirebaseFirestoreException.Code.UNAUTHENTICATED
+            )
+        }
     }
 
     /**
@@ -51,26 +53,31 @@ fun newerOf(remote: PetEntity, local: PetEntity?): PetEntity =
     suspend fun resolveConflict(
         petId: String,
         remoteDto: PetDto?,
-        localEntity: PetEntity
+        localEntity: PetEntity,
+        allowPush: Boolean = true
     ): PetEntity {
+        if (!allowPush && localEntity.syncStatus == SyncStatus.PENDING) return localEntity
         return when {
-            remoteDto == null -> {
+            remoteDto == null && allowPush -> {
                 logger.d(TAG, "🆕 Pet $petId not in cloud, creating")
                 remote.upsertPet(petId, localEntity.toDto())
                 localEntity.copy(syncStatus = SyncStatus.SYNCED, remoteConfirmed = true)
             }
-            localEntity.updatedAt > (remoteDto.stats?.updatedAt ?: 0L) -> {
+            remoteDto == null -> localEntity.copy(syncStatus = SyncStatus.PENDING)
+            localEntity.updatedAt > (remoteDto.stats?.updatedAt ?: 0L) && allowPush -> {
                 logger.d(TAG, "⬆️ Local newer, pushing to cloud")
                 remote.upsertPet(petId, localEntity.toDto())
                 localEntity.copy(syncStatus = SyncStatus.SYNCED, remoteConfirmed = true)
             }
+            localEntity.updatedAt > (remoteDto.stats?.updatedAt ?: 0L) ->
+                localEntity.copy(syncStatus = SyncStatus.PENDING)
             (remoteDto.stats?.updatedAt ?: 0L) > localEntity.updatedAt -> {
                 logger.d(TAG, "⬇️ Remote newer, pulling to local")
                 remoteDto.toEntity(petId).copy(syncStatus = SyncStatus.SYNCED)
             }
             else -> {
                 logger.d(TAG, "✅ Versions match, marking SYNCED")
-                localEntity.copy(syncStatus = SyncStatus.SYNCED)
+                localEntity.copy(syncStatus = if (allowPush) SyncStatus.SYNCED else localEntity.syncStatus)
             }
         }
     }
@@ -125,11 +132,20 @@ fun newerOf(remote: PetEntity, local: PetEntity?): PetEntity =
 
         repeat(MAX_RETRIES) { attempt ->
             try {
-                val remoteDto = remote.getPet(petId)
+                var fromServer = true
+                val remoteDto = try {
+                    remote.getPet(petId)
+                } catch (e: FirebaseFirestoreException) {
+                    if (e.code == FirebaseFirestoreException.Code.UNAVAILABLE) {
+                        fromServer = false
+                        logger.w(TAG, "Server unreachable for $petId, cache read (no push)")
+                        remote.getPetCached(petId)
+                    } else throw e
+                }
                 val localEntity = local.getPet(petId)
                     ?: throw IllegalStateException("Pet disappeared during sync")
 
-                val syncedEntity = resolveConflict(petId, remoteDto, localEntity)
+                val syncedEntity = resolveConflict(petId, remoteDto, localEntity, allowPush = fromServer)
                 local.savePet(syncedEntity)
 
                 return DomainResult.Success(Unit)

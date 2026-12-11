@@ -232,8 +232,8 @@
     <string name="edit_nickname">Edit nickname</string>
 
     <string name="error_empty_pet_name">Pet name cannot be empty</string>
-    <string name="error_pet_name_too_short">Name is too short</string>
-    <string name="error_pet_name_too_long">Name is too long</string>
+    <string name="error_pet_name_too_short">Name is too short (min %1$d characters)</string>
+    <string name="error_pet_name_too_long">Name is too long (max %1$d characters)</string>
     <string name="error_pet_name_invalid_chars">Name contains invalid characters</string>
 
     <string name="error_empty_pair_name">Pair name cannot be empty</string>
@@ -242,8 +242,8 @@
     <string name="error_pair_name_invalid_chars">Name contains invalid characters</string>
 
     <string name="error_empty_nickname">Nickname cannot be empty</string>
-    <string name="error_nickname_too_short">Nickname is too short</string>
-    <string name="error_nickname_too_long">Nickname is too long</string>
+    <string name="error_nickname_too_short">Nickname is too short (min %1$d characters)</string>
+    <string name="error_nickname_too_long">Nickname is too long (max %1$d characters)</string>
     <string name="error_nickname_invalid_chars">Nickname contains invalid characters</string>
 
     <!-- Settings -->
@@ -312,4 +312,8 @@
 
     <string name="auth_required_title">Authentication required</string>
     <string name="btn_go_to_login">Go to login</string>
+    <string name="migration_title">Move pet to this account?</string>
+    <string name="migration_message">This device has a pet named “%1$s” created without an account. Move it into this account or delete it from the device?</string>
+    <string name="migration_confirm">Move</string>
+    <string name="migration_discard">Delete from device</string>
 </resources>

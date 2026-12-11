@@ -13,7 +13,10 @@ import com.bobryanskiy.hvostiki.core.domain.result.UserResult
 import com.bobryanskiy.hvostiki.feature.auth.domain.usecase.LinkAccountResult
 import com.bobryanskiy.hvostiki.feature.auth.domain.usecase.LinkAccountUseCase
 import com.bobryanskiy.hvostiki.core.domain.error.toUiErrorStringRes
+import com.bobryanskiy.hvostiki.core.domain.model.PairStatus
 import com.bobryanskiy.hvostiki.core.util.ValidationUtils
+import com.bobryanskiy.hvostiki.feature.auth.domain.UserRepository
+import com.bobryanskiy.hvostiki.feature.pair.domain.PairRepository
 import com.bobryanskiy.hvostiki.feature.pet.work.SyncScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,6 +34,7 @@ sealed class AuthUiState {
         val localPet: Pet,
         val remotePet: Pet
     ) : AuthUiState()
+    data class MigrationOffer(val localPet: Pet) : AuthUiState()
 }
 
 @HiltViewModel
@@ -40,6 +44,8 @@ class AuthViewModel @Inject constructor(
     private val sessionRepository: SessionRepository,
     private val petRepository: PetRepository,
     private val syncScheduler: SyncScheduler,
+    private val pairRepository: PairRepository,
+    private val userRepository: UserRepository,
     private val logger: AppLogger
 ) : ViewModel() {
 
@@ -55,12 +61,12 @@ class AuthViewModel @Inject constructor(
     private suspend fun successState(): AuthUiState.Success =
         AuthUiState.Success(sessionRepository.getActivePetId(), sessionRepository.getPendingPairId())
 
-    private fun executeAuthAction(authOperation: suspend () -> UserResult<Unit>) {
+    private fun executeAuthAction(implicitConsent: Boolean, authOperation: suspend () -> UserResult<Unit>) {
         _uiState.value = AuthUiState.Loading
         viewModelScope.launch {
             when (val result = authOperation()) {
                 is DomainResult.Success -> {
-                    when (val linkResult = linkAccountUseCase()) {
+                    when (val linkResult = linkAccountUseCase(implicitConsent)) {
                         is DomainResult.Success -> {
                             when (val data = linkResult.data) {
                                 is LinkAccountResult.Success -> {
@@ -75,6 +81,9 @@ class AuthViewModel @Inject constructor(
                                         localPet = data.localPet,
                                         remotePet = data.remotePet
                                     )
+                                }
+                                is LinkAccountResult.MigrationOffer -> {
+                                    _uiState.value = AuthUiState.MigrationOffer(data.localPet)
                                 }
                             }
                         }
@@ -94,15 +103,30 @@ class AuthViewModel @Inject constructor(
     fun resolveConflict(chooseLocal: Boolean) {
         val conflict = _linkConflict.value ?: return
         viewModelScope.launch {
+            val uid = authRepository.getCurrentUserId() ?: return@launch
             val winner = if (chooseLocal) conflict.first else conflict.second
             val loser = if (chooseLocal) conflict.second else conflict.first
+            if (chooseLocal && winner.profile.ownerUserId != null &&
+                winner.profile.ownerUserId != uid) {
+                _uiState.value = AuthUiState.Error(R.string.error_not_authenticated)
+                return@launch
+            }
             if (chooseLocal) {
-                petRepository.deletePet(loser.id)
+                val pairId = loser.profile.currentPairId
+                if (pairId != null) {
+                    val pair = pairRepository.getPair(pairId).getOrNull()
+                    if (pair != null && pair.status == PairStatus.ACTIVE) {
+                        if (loser.profile.ownerUserId == uid) pairRepository.endSession(pairId, uid)
+                        else pairRepository.leaveSession(pairId, uid)
+                    }
+                }
+                petRepository.deletePetLocal(loser.id)
+                petRepository.savePet(winner.copy(profile = winner.profile.copy(ownerUserId = uid)))
             } else {
                 petRepository.deletePetLocal(loser.id)
             }
-            petRepository.savePet(winner)
             sessionRepository.saveActivePetId(winner.id)
+            userRepository.updateActivePet(uid, winner.id)
             _linkConflict.value = null
             _uiState.value = successState()
         }
@@ -119,7 +143,7 @@ class AuthViewModel @Inject constructor(
             return
         }
 
-        executeAuthAction { authRepository.signIn(email, password) }
+        executeAuthAction(implicitConsent = false) { authRepository.signIn(email, password) }
     }
 
     fun register(email: String, password: String) {
@@ -133,6 +157,27 @@ class AuthViewModel @Inject constructor(
             return
         }
 
-        executeAuthAction { authRepository.signUp(email, password) }
+        executeAuthAction(implicitConsent = true) { authRepository.signIn(email, password) }
+    }
+
+    fun confirmMigrate() {
+        val offer = (_uiState.value as? AuthUiState.MigrationOffer)?.localPet ?: return
+        viewModelScope.launch {
+            val uid = authRepository.getCurrentUserId() ?: return@launch
+            val adopted = offer.copy(profile = offer.profile.copy(ownerUserId = uid))
+            petRepository.savePet(adopted)
+            sessionRepository.saveActivePetId(adopted.id)
+            userRepository.updateActivePet(uid, adopted.id)
+            _uiState.value = successState()
+        }
+    }
+
+    fun discardLocalPet() {
+        val offer = (_uiState.value as? AuthUiState.MigrationOffer)?.localPet ?: return
+        viewModelScope.launch {
+            petRepository.deletePetLocal(offer.id)
+            sessionRepository.clearActivePetId()
+            _uiState.value = successState()
+        }
     }
 }

@@ -167,12 +167,6 @@ class PetViewModel @Inject constructor(
         _dialogState.value = null
     }
 
-    fun triggerAlarmManually() {
-        viewModelScope.launch(ioDispatcher) {
-            actionDelegate.triggerManualAlarm(petId)
-        }
-    }
-
     override fun onCleared() {
         activePetJob?.cancel()
     }
@@ -191,7 +185,9 @@ class PetViewModel @Inject constructor(
                 if (state is PetUiState.Content || state is PetUiState.GameOver) {
                     notFoundGuard.cancel()
                 }
-                _uiState.value = state
+                if (_uiState.value !is PetUiState.NotFound) {
+                    _uiState.value = state
+                }
                 if (state is PetUiState.GameOver) {
                     handleDeathOnce(state.pet)
                 }

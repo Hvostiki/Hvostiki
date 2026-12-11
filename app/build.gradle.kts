@@ -118,7 +118,6 @@ detekt {
     allRules = false
     baseline = file("$projectDir/detekt-baseline.xml")
     parallel = true
-    ignoreFailures = false
 }
 
 dependencies {

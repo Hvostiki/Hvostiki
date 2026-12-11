@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 2,
-    "identityHash": "0010486f5422020f8334adcda1c61d31",
+    "identityHash": "976f120af5ce911ac7209acf7f01fc60",
     "entities": [
       {
         "tableName": "pets",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `owner_user_id` TEXT, `current_pair_id` TEXT, `created_at` INTEGER NOT NULL, `abandoned_at` INTEGER, `life_status` TEXT NOT NULL, `death_cause` TEXT, `hunger` INTEGER NOT NULL, `energy` INTEGER NOT NULL, `cleanliness` INTEGER NOT NULL, `happiness` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL, `hunger_anchor` INTEGER NOT NULL, `energy_anchor` INTEGER NOT NULL, `cleanliness_anchor` INTEGER NOT NULL, `happiness_anchor` INTEGER NOT NULL, `died_at` INTEGER, `sync_status` TEXT NOT NULL, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `owner_user_id` TEXT, `current_pair_id` TEXT, `created_at` INTEGER NOT NULL, `abandoned_at` INTEGER, `life_status` TEXT NOT NULL, `death_cause` TEXT, `hunger` INTEGER NOT NULL, `energy` INTEGER NOT NULL, `cleanliness` INTEGER NOT NULL, `happiness` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL, `hunger_anchor` INTEGER NOT NULL, `energy_anchor` INTEGER NOT NULL, `cleanliness_anchor` INTEGER NOT NULL, `happiness_anchor` INTEGER NOT NULL, `died_at` INTEGER, `sync_status` TEXT NOT NULL, `remote_confirmed` INTEGER NOT NULL, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -116,6 +116,12 @@
             "columnName": "sync_status",
             "affinity": "TEXT",
             "notNull": true
+          },
+          {
+            "fieldPath": "remoteConfirmed",
+            "columnName": "remote_confirmed",
+            "affinity": "INTEGER",
+            "notNull": true
           }
         ],
         "primaryKey": {
@@ -166,7 +172,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '0010486f5422020f8334adcda1c61d31')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '976f120af5ce911ac7209acf7f01fc60')"
     ]
   }
 }

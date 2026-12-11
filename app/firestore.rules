@@ -143,8 +143,10 @@ service cloud.firestore {
       }
       function pairLinkOkNonNull(pairId) {
         let p = pairData(pairId);
+        let unchanged = ('current_pair_id' in resource.data.profile)
+          && resource.data.profile.current_pair_id == pairId;
         return p.current_pet_id == petId
-          && p.status in ['PENDING', 'ACTIVE']
+          && (unchanged || p.status in ['PENDING', 'ACTIVE'])
           && (p.user_id_1 == request.auth.uid
             || (p.status == 'ACTIVE' && p.user_id_2 == request.auth.uid));
       }

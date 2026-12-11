@@ -55,10 +55,11 @@ class SyncWorker @AssistedInject constructor(
         val uid = authRepository.getCurrentUserId() ?: return
         val localPetId = sessionRepository.getActivePetId()
 
-        if (localPetId != null && petRepository.getPetById(localPetId).getOrNull() == null) {
-            logger.w(TAG, "Session pointer references absent pet $localPetId, clearing")
+        val localPet = localPetId?.let { petRepository.getPetById(it).getOrNull() }
+        if (localPetId != null && (localPet == null || localPet.lifeState.isTerminal())) {
+            logger.w(TAG, "Session pointer references absent/terminal pet $localPetId, clearing")
             sessionRepository.clearActivePetId()
-            userRepository.updateActivePet(uid, null)
+            userRepository.updateUserSession(uid, null, null)
                 .onFailure { logger.w(TAG, "Pointer cleanup failed: $it") }
             return
         }

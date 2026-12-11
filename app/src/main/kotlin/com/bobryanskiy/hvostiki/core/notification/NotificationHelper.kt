@@ -90,7 +90,6 @@ class NotificationHelper @Inject constructor(
     private fun buildNotification(data: NotificationData, channelId: String): android.app.Notification {
         val tapIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra("petId", data.petId)
         }
         val pendingIntent = PendingIntent.getActivity(
             context,

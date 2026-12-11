@@ -30,6 +30,10 @@ gen/
 out/
 app/release/
 
+# IDE/tooling
+.firebase/
+node_modules/
+
 # Logs / OS
 *.log
 Thumbs.db

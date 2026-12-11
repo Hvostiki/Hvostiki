@@ -61,8 +61,7 @@ class PetAlarmManager @Inject constructor(
                 currentTime = currentTime
             )
 
-            minOfNotNull(warningTime, criticalTime)
-                ?: (currentTime + config.defaultAlarmIntervalMs)
+            minOf(warningTime, criticalTime)
         }
 
         val interval = (triggerTime - currentTime).coerceAtLeast(config.minAlarmIntervalMs)
@@ -121,9 +120,6 @@ class PetAlarmManager @Inject constructor(
 
         return currentTime + (minSeconds * 1000)
     }
-
-    private fun minOfNotNull(vararg values: Long?): Long? =
-        values.filterNotNull().minOrNull()
 
     fun cancelCheck(petId: String) {
         val intent = Intent(context, CriticalStateReceiver::class.java).apply {

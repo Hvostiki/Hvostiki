@@ -18,8 +18,8 @@ class MathTaskGeneratorUseCase @Inject constructor() {
         private const val ADDITION_MIN = 1
         private const val ADDITION_MAX = 10
 
-        private const val SUBTRACTION_RESULT_MIN = 5
-        private const val SUBTRACTION_RESULT_MAX = 20
+        private const val SUBTRACTION_OPERAND_MIN = 5
+        private const val SUBTRACTION_OPERAND_MAX = 20
 
         private const val MULTIPLICATION_MIN = 2
         private const val MULTIPLICATION_MAX = 6
@@ -37,20 +37,20 @@ class MathTaskGeneratorUseCase @Inject constructor() {
     }
 
     private fun generateAddition(): MathTask {
-        val a = Random.nextInt(ADDITION_MIN, ADDITION_MAX)
-        val b = Random.nextInt(ADDITION_MIN, ADDITION_MAX)
+        val a = Random.nextInt(ADDITION_MIN, ADDITION_MAX + 1)
+        val b = Random.nextInt(ADDITION_MIN, ADDITION_MAX + 1)
         return MathTask("$a + $b = ?", a + b)
     }
 
     private fun generateSubtraction(): MathTask {
-        val a = Random.nextInt(SUBTRACTION_RESULT_MIN, SUBTRACTION_RESULT_MAX)
+        val a = Random.nextInt(SUBTRACTION_OPERAND_MIN, SUBTRACTION_OPERAND_MAX)
         val b = Random.nextInt(ADDITION_MIN, a)
         return MathTask("$a - $b = ?", a - b)
     }
 
     private fun generateMultiplication(): MathTask {
-        val a = Random.nextInt(MULTIPLICATION_MIN, MULTIPLICATION_MAX)
-        val b = Random.nextInt(MULTIPLICATION_MIN, MULTIPLICATION_MAX)
+        val a = Random.nextInt(MULTIPLICATION_MIN, MULTIPLICATION_MAX + 1)
+        val b = Random.nextInt(MULTIPLICATION_MIN, MULTIPLICATION_MAX + 1)
         return MathTask("$a × $b = ?", a * b)
     }
 }

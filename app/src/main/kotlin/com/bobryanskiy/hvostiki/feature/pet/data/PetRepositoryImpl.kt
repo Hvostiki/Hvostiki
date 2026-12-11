@@ -126,7 +126,7 @@ class PetRepositoryImpl @Inject constructor(
         if (sessionRepository.getActivePetId() == petId) sessionRepository.clearActivePetId()
         val uid = authRepository.getCurrentUserId()
         if (uid != null) {
-            userRepository.updateActivePet(uid, null)
+            userRepository.updateUserSession(uid, null, null)
                 .onFailure { logger.w(TAG, "Cloud pet pointer cleanup failed: $it") }
         }
     }
@@ -306,8 +306,8 @@ class PetRepositoryImpl @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            logger.w(TAG, "Remote get failed for $petId, pushing local", e)
-            null
+            logger.w(TAG, "Remote get failed for $petId, keeping local PENDING", e)
+            return@execute localEntity.copy(syncStatus = SyncStatus.PENDING).toDomain()
         }
         val syncedEntity = petSyncManager.resolveConflict(petId, remoteDto, localEntity)
 

@@ -29,7 +29,6 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
@@ -89,7 +88,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.bobryanskiy.hvostiki.BuildConfig
 import com.bobryanskiy.hvostiki.R
 import com.bobryanskiy.hvostiki.core.domain.model.DeathCause
 import com.bobryanskiy.hvostiki.core.domain.model.Pet
@@ -124,7 +122,6 @@ fun PetScreen(
     val appName = stringResource(R.string.app_name)
     val menuProfileDesc = stringResource(R.string.menu_profile)
     val settingsDesc = stringResource(R.string.pet_cd_settings)
-    val testNotifText = "🔔 Test notification"
     val renameMenuText = stringResource(R.string.menu_rename)
     val deleteMenuText = stringResource(R.string.menu_delete)
     val loadingPetDesc = stringResource(R.string.loading_pet_data)
@@ -206,16 +203,6 @@ fun PetScreen(
                     }
 
                     DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-                        if (BuildConfig.DEBUG) {
-                            DropdownMenuItem(
-                                text = { Text(testNotifText, color = MaterialTheme.colorScheme.tertiary) },
-                                onClick = {
-                                    showMenu = false
-                                    viewModel.triggerAlarmManually()
-                                },
-                                leadingIcon = { Icon(Icons.Default.Notifications, contentDescription = null) }
-                            )
-                        }
                         DropdownMenuItem(
                             text = { Text(renameMenuText) },
                             onClick = {

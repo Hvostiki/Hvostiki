@@ -15,6 +15,7 @@ import javax.inject.Inject
 sealed class LinkAccountResult {
     data object Success : LinkAccountResult()
     data class Conflict(val localPet: Pet, val remotePet: Pet) : LinkAccountResult()
+    data class MigrationOffer(val localPet: Pet) : LinkAccountResult()
 }
 
 /**
@@ -35,26 +36,26 @@ class LinkAccountUseCase @Inject constructor(
 ) {
     companion object { private const val TAG = "LinkAccount" }
 
-    suspend operator fun invoke(): PetResult<LinkAccountResult> {
+    suspend operator fun invoke(implicitConsent: Boolean): PetResult<LinkAccountResult> {
         val currentUserId = authRepository.getCurrentUserId()
             ?: return DomainResult.Failure(PetError.NotAuthenticated)
 
-        // 0. Новое устройство: восстанавливаем пет-слот из облака
+        // Новое устройство: восстанавливаем пет-слот из облака
         if (sessionRepository.getActivePetId() == null) {
             userRepository.getUser(currentUserId).getOrNull()
                 ?.activePetId?.let { sessionRepository.saveActivePetId(it) }
         }
 
-        // 1. Снимок облака до локальных изменений
+        // Снимок облака до локальных изменений
         val remotePetsResult = petRepository.syncPetsForOwner(currentUserId)
         if (remotePetsResult is DomainResult.Failure) return DomainResult.Failure(remotePetsResult.error)
         val remotePets = (remotePetsResult as DomainResult.Success).data
-        val remotePet = remotePets.firstOrNull()
+        // активный облачный пет: указатель аккаунта → первый живой → никакой
+        val cloudActiveId = userRepository.getUser(currentUserId).getOrNull()?.activePetId
+        val remotePet = remotePets.firstOrNull { it.id == cloudActiveId }
+            ?: remotePets.firstOrNull { !it.lifeState.isTerminal() }
 
-        // 2. Миграция owner только для петов без владельца
-        migrateOwnerForLocalPetsNotInCloud(currentUserId, remotePets.map { it.id }.toSet())
-
-        // 3. Локальный активный пет
+        // Локальный активный пет
         val localPet = sessionRepository.getActivePetId()
             ?.let { petRepository.getPetById(it).getOrNull() }
 
@@ -65,7 +66,7 @@ class LinkAccountUseCase @Inject constructor(
                     logger.d(TAG, "Scenario A skipped: local pet owned by another user")
                     sessionRepository.saveActivePetId(localPet.id)
                     DomainResult.Success(LinkAccountResult.Success)
-                } else {
+                } else if (implicitConsent) {
                     logger.d(TAG, "Scenario A: local only → push to cloud")
                     val updatedPet = localPet.copy(
                         profile = localPet.profile.copy(ownerUserId = currentUserId)
@@ -76,6 +77,9 @@ class LinkAccountUseCase @Inject constructor(
                     userRepository.updateActivePet(currentUserId, updatedPet.id)
                         .onFailure { logger.w(TAG, "Pointer update failed: $it") }
                     DomainResult.Success(LinkAccountResult.Success)
+                } else {
+                    logger.d(TAG, "Scenario A-login: migration offer, consent required")
+                    DomainResult.Success(LinkAccountResult.MigrationOffer(localPet))
                 }
             }
             localPet == null && remotePet != null -> {
@@ -101,22 +105,6 @@ class LinkAccountUseCase @Inject constructor(
                 logger.d(TAG, "Scenario D: no pets anywhere")
                 DomainResult.Success(LinkAccountResult.Success)
             }
-        }
-    }
-
-    private suspend fun migrateOwnerForLocalPetsNotInCloud(
-        currentUserId: String,
-        remoteIds: Set<String>
-    ) {
-        val allLocalPets = petRepository.getAllActivePets().getOrNull() ?: emptyList()
-        val needing = allLocalPets.filter {
-            it.profile.ownerUserId == null && it.id !in remoteIds
-        }
-        if (needing.isEmpty()) return
-        needing.forEach { pet ->
-            petRepository.savePet(
-                pet.copy(profile = pet.profile.copy(ownerUserId = currentUserId))
-            )
         }
     }
 }

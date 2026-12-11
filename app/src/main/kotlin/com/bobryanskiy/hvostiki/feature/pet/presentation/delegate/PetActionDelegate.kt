@@ -7,10 +7,8 @@ import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.bobryanskiy.hvostiki.feature.pet.domain.PetRepository
 import com.bobryanskiy.hvostiki.feature.pet.domain.usecase.ApplyPetActionUseCase
 import com.bobryanskiy.hvostiki.feature.pet.presentation.coordinator.PetNotificationsCoordinator
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
-import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Делегат действий с петом.
@@ -30,7 +28,6 @@ class PetActionDelegate @Inject constructor(
 
     companion object {
         private const val TAG = "PetActionDelegate"
-        private const val POST_ACTION_DELAY = 500L
     }
 
     /**
@@ -41,24 +38,10 @@ class PetActionDelegate @Inject constructor(
 
         if (result is DomainResult.Success) {
             logger.d(TAG, "✅ Action completed, rescheduling alarm")
-            delay(POST_ACTION_DELAY.milliseconds)
             rescheduleAlarm(petId)
         }
 
         return result
-    }
-
-    /**
-     * Тестовое уведомление + ручная проверка (для отладки).
-     */
-    suspend fun triggerManualAlarm(petId: String) {
-        val pet = petRepository.getPetById(petId).getOrNull()
-        if (pet == null) {
-            logger.w(TAG, "⚠️ Cannot trigger: pet not loaded")
-            return
-        }
-        notificationsCoordinator.showTestNotification(pet)
-        notificationsCoordinator.triggerManualCheck()
     }
 
     private suspend fun rescheduleAlarm(petId: String) {

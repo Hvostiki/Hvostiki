@@ -11,6 +11,7 @@ interface PetRemoteDataSource {
     fun observePet(petId: String): Flow<PetDto?>
 
     suspend fun getPet(petId: String): PetDto?
+    suspend fun getPetCached(petId: String): PetDto?
     suspend fun upsertPet(petId: String, dto: PetDto)
     suspend fun deletePet(petId: String)
 

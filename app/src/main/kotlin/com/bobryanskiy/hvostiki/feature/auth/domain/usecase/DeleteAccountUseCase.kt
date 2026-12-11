@@ -26,33 +26,45 @@ class DeleteAccountUseCase @Inject constructor(
         val failures = mutableListOf<String>()
 
         // 1. Мои pending-запросы в чужие пары
-        pairRepository.getPairsWherePendingGuest(uid).getOrNull()?.forEach { pair ->
-            if (pairRepository.cancelJoinRequest(pair.id, uid) !is DomainResult.Success)
-                failures += "cancelJoin:${pair.id}"
+        when (val pending = pairRepository.getPairsWherePendingGuest(uid)) {
+            is DomainResult.Success -> pending.data.forEach { pair ->
+                if (pairRepository.cancelJoinRequest(pair.id, uid) !is DomainResult.Success)
+                    failures += "cancelJoin:${pair.id}"
+            }
+            is DomainResult.Failure -> failures += "listPending:${pending.error}"
         }
 
         // 2. Пары, где я гость
-        pairRepository.getPairsWhereGuest(uid).getOrNull()?.forEach { pair ->
-            if (pair.status == PairStatus.ACTIVE) {
-                if (pairRepository.leaveSession(pair.id, uid) !is DomainResult.Success)
-                    failures += "leave:${pair.id}"
+        when (val guest = pairRepository.getPairsWhereGuest(uid)) {
+            is DomainResult.Success -> guest.data.forEach { pair ->
+                if (pair.status == PairStatus.ACTIVE) {
+                    if (pairRepository.leaveSession(pair.id, uid) !is DomainResult.Success)
+                        failures += "leave:${pair.id}"
+                }
             }
+            is DomainResult.Failure -> failures += "listGuest:${guest.error}"
         }
 
         // 3. Пары, где я хост: завершить и удалить
-        pairRepository.getPairsWhereHost(uid).getOrNull()?.forEach { pair ->
-            if (pair.status == PairStatus.ACTIVE) {
-                if (pairRepository.endSession(pair.id, uid) !is DomainResult.Success)
-                    failures += "end:${pair.id}"
+        when (val host = pairRepository.getPairsWhereHost(uid)) {
+            is DomainResult.Success -> host.data.forEach { pair ->
+                if (pair.status == PairStatus.ACTIVE) {
+                    if (pairRepository.endSession(pair.id, uid) !is DomainResult.Success)
+                        failures += "end:${pair.id}"
+                }
+                if (pairRepository.deletePair(pair.id) !is DomainResult.Success)
+                    failures += "deletePair:${pair.id}"
             }
-            if (pairRepository.deletePair(pair.id) !is DomainResult.Success)
-                failures += "deletePair:${pair.id}"
+            is DomainResult.Failure -> failures += "listHost:${host.error}"
         }
 
         // 4. Мои петы из облака
-        petRepository.syncPetsForOwner(uid).getOrNull()?.forEach { pet ->
-            if (petRepository.deletePet(pet.id) !is DomainResult.Success)
-                failures += "deletePet:${pet.id}"
+        when (val owned = petRepository.syncPetsForOwner(uid)) {
+            is DomainResult.Success -> owned.data.forEach { pet ->
+                if (petRepository.deletePet(pet.id) !is DomainResult.Success)
+                    failures += "deletePet:${pet.id}"
+            }
+            is DomainResult.Failure -> failures += "listPets:${owned.error}"
         }
 
         // 5. users-док
