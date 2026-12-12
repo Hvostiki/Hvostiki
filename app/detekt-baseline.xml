@@ -64,13 +64,5 @@
     <ID>ParameterNaming:PetScreen.kt:onActionRequested: (PetAction) -&gt; Unit</ID>
     <ID>ParameterNaming:PetScreen.kt:onTaskCompleted: () -&gt; Unit</ID>
     <ID>ParameterNaming:RenamePetScreen.kt:onRenamed: () -&gt; Unit</ID>
-    <ID>ReturnCount:AcceptJoinRequestUseCase.kt:AcceptJoinRequestUseCase$suspend operator fun invoke: PairResult&lt;Unit&gt;</ID>
-    <ID>ReturnCount:ApplyPetActionUseCase.kt:ApplyPetActionUseCase$suspend operator fun invoke: PetResult&lt;Unit&gt;</ID>
-    <ID>ReturnCount:DeletePetUseCase.kt:DeletePetUseCase$suspend operator fun invoke: PetResult&lt;Unit&gt;</ID>
-    <ID>ReturnCount:EndSessionUseCase.kt:EndSessionUseCase$suspend operator fun invoke: PairResult&lt;Unit&gt;</ID>
-    <ID>ReturnCount:JoinPairViewModel.kt:JoinPairViewModel$private fun handlePairUpdate</ID>
-    <ID>ReturnCount:KickPartnerUseCase.kt:KickPartnerUseCase$suspend operator fun invoke: PairResult&lt;Unit&gt;</ID>
-    <ID>ReturnCount:LeaveSessionUseCase.kt:LeaveSessionUseCase$suspend operator fun invoke: PairResult&lt;Unit&gt;</ID>
-    <ID>ReturnCount:RejectJoinRequestUseCase.kt:RejectJoinRequestUseCase$suspend operator fun invoke: PairResult&lt;Unit&gt;</ID>
   </CurrentIssues>
 </SmellBaseline>

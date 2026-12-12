@@ -1,6 +1,8 @@
 package com.bobryanskiy.hvostiki.feature.pet.domain.usecase
 
 import com.bobryanskiy.hvostiki.core.domain.error.PetError
+import com.bobryanskiy.hvostiki.core.domain.model.GameBalanceConfig
+import com.bobryanskiy.hvostiki.core.domain.model.Pet
 import com.bobryanskiy.hvostiki.core.domain.model.PetAction
 import com.bobryanskiy.hvostiki.core.domain.model.PetLifeStatus
 import com.bobryanskiy.hvostiki.core.domain.repository.BalanceConfigRepository
@@ -20,15 +22,32 @@ class ApplyPetActionUseCase @Inject constructor(
     suspend operator fun invoke(petId: String, action: PetAction): PetResult<Unit> {
         val config = balanceConfigRepository.get()
 
-        val pet = when (val result = petRepository.getPetById(petId)) {
-            is DomainResult.Success -> result.data ?: return DomainResult.Failure(PetError.PetNotFound)
-            is DomainResult.Failure -> return result
+        return when (val result = petRepository.getPetById(petId)) {
+            is DomainResult.Failure -> result
+            is DomainResult.Success -> result.data?.let { pet ->
+                applyAction(petId, pet, action, config)
+            } ?: DomainResult.Failure(PetError.PetNotFound)
         }
+    }
 
+    private suspend fun applyAction(
+        petId: String,
+        pet: Pet,
+        action: PetAction,
+        config: GameBalanceConfig
+    ): PetResult<Unit> =
         if (pet.lifeState.status == PetLifeStatus.DEAD) {
-            return DomainResult.Failure(PetError.ActionBlocked)
+            DomainResult.Failure(PetError.ActionBlocked)
+        } else {
+            applyLiveAction(petId, pet, action, config)
         }
 
+    private suspend fun applyLiveAction(
+        petId: String,
+        pet: Pet,
+        action: PetAction,
+        config: GameBalanceConfig
+    ): PetResult<Unit> {
         val currentTime = clock.currentTimeMillis()
         val livePet = calculateLiveStatsUseCase(pet, currentTime)
         val applied = livePet.stats.applyAction(action, currentTime, config)
@@ -51,8 +70,9 @@ class ApplyPetActionUseCase @Inject constructor(
             cleanlinessAnchor = newStats.cleanlinessAnchor,
             happinessAnchor = newStats.happinessAnchor
         )
-        if (statsResult is DomainResult.Failure) return statsResult
-
-        return petRepository.updateCriticalState(petId, newState)
+        return when (statsResult) {
+            is DomainResult.Failure -> statsResult
+            is DomainResult.Success -> petRepository.updateCriticalState(petId, newState)
+        }
     }
 }

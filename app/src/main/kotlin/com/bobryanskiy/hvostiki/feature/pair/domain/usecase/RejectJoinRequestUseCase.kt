@@ -12,20 +12,19 @@ class RejectJoinRequestUseCase @Inject constructor(
     suspend operator fun invoke(
         pairId: String,
         callerId: String
-    ): PairResult<Unit> {
+    ): PairResult<Unit> =
         if (pairId.isBlank() || callerId.isBlank()) {
-            return DomainResult.Failure(PairError.InvalidInput)
+            DomainResult.Failure(PairError.InvalidInput)
+        } else {
+            when (val pairResult = pairRepository.getPair(pairId)) {
+                is DomainResult.Failure -> pairResult
+                is DomainResult.Success -> pairResult.data?.let { pair ->
+                    if (pair.userId1 == callerId) {
+                        pairRepository.rejectJoinRequest(pairId)
+                    } else {
+                        DomainResult.Failure(PairError.CreatorOnly)
+                    }
+                } ?: DomainResult.Failure(PairError.PairNotFound)
+            }
         }
-
-        val pairResult = pairRepository.getPair(pairId)
-        if (pairResult is DomainResult.Failure) return pairResult
-        val pair = (pairResult as DomainResult.Success).data
-            ?: return DomainResult.Failure(PairError.PairNotFound)
-
-        if (pair.userId1 != callerId) {
-            return DomainResult.Failure(PairError.CreatorOnly)
-        }
-
-        return pairRepository.rejectJoinRequest(pairId)
-    }
 }

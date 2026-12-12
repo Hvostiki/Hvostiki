@@ -22,36 +22,46 @@ class DeletePetUseCase @Inject constructor(
     private val sessionRepository: SessionRepository,
     private val logger: AppLogger
 ) {
-    companion object { private const val TAG = "DeletePet" }
+    companion object {
+        private const val TAG = "DeletePet"
+    }
 
-    suspend operator fun invoke(petId: String, callerId: String): PetResult<Unit> {
-        val pet = petRepository.getPetById(petId).getOrNull()
-            ?: return DomainResult.Failure(PetError.PetNotFound)
-        if (pet.profile.ownerUserId != callerId) {
-            return DomainResult.Failure(PetError.ActionBlocked)
-        }
-
-        val pairId = pet.profile.currentPairId
-        if (pairId != null) {
-            val pair = pairRepository.getPair(pairId).getOrNull()
-            if (pair != null && pair.status == PairStatus.ACTIVE) {
-                if (pair.userId1 != callerId) {
-                    logger.w(TAG, "Guest cannot delete shared pet while pair active")
-                    return DomainResult.Failure(PetError.ActionBlocked)
-                }
-                val end = endSessionUseCase(pairId, callerId)
-                if (end is DomainResult.Failure) {
-                    return DomainResult.Failure(end.error.toPetError())
+    suspend operator fun invoke(petId: String, callerId: String): PetResult<Unit> =
+        petRepository.getPetById(petId).getOrNull()?.let { pet ->
+            if (pet.profile.ownerUserId != callerId) {
+                DomainResult.Failure(PetError.ActionBlocked)
+            } else {
+                finishPairIfNeeded(pet.profile.currentPairId, callerId).let { pairResult ->
+                    when (pairResult) {
+                        is DomainResult.Failure -> pairResult
+                        is DomainResult.Success -> deleteAndClearSession(petId, callerId)
+                    }
                 }
             }
+        } ?: DomainResult.Failure(PetError.PetNotFound)
+
+    private suspend fun finishPairIfNeeded(pairId: String?, callerId: String): PetResult<Unit> {
+        if (pairId == null) return DomainResult.Success(Unit)
+        val pair = pairRepository.getPair(pairId).getOrNull()
+        if (pair == null || pair.status != PairStatus.ACTIVE) return DomainResult.Success(Unit)
+        if (pair.userId1 != callerId) {
+            logger.w(TAG, "Guest cannot delete shared pet while pair active")
+            return DomainResult.Failure(PetError.ActionBlocked)
         }
-
-        val deleted = petRepository.deletePet(petId)
-        if (deleted is DomainResult.Failure) return deleted
-
-        if (sessionRepository.getActivePetId() == petId) sessionRepository.clearActivePetId()
-        userRepository.updateUserSession(callerId, petId = null, pairId = null)
-            .onFailure { logger.w(TAG, "Cloud session cleanup failed: $it") }
-        return DomainResult.Success(Unit)
+        return when (val result = endSessionUseCase(pairId, callerId)) {
+            is DomainResult.Failure -> DomainResult.Failure(result.error.toPetError())
+            is DomainResult.Success -> DomainResult.Success(Unit)
+        }
     }
+
+    private suspend fun deleteAndClearSession(petId: String, callerId: String): PetResult<Unit> =
+        when (val result = petRepository.deletePet(petId)) {
+            is DomainResult.Failure -> result
+            is DomainResult.Success -> {
+                if (sessionRepository.getActivePetId() == petId) sessionRepository.clearActivePetId()
+                userRepository.updateUserSession(callerId, petId = null, pairId = null)
+                    .onFailure { logger.w(TAG, "Cloud session cleanup failed: $it") }
+                DomainResult.Success(Unit)
+            }
+        }
 }

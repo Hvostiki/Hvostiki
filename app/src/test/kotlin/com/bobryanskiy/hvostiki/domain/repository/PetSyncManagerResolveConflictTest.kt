@@ -10,6 +10,7 @@ import com.bobryanskiy.hvostiki.feature.pet.data.mapper.toEntity
 import com.bobryanskiy.hvostiki.feature.pet.data.remote.PetRemoteDataSource
 import com.bobryanskiy.hvostiki.petStats
 import com.bobryanskiy.hvostiki.testPet
+import com.google.firebase.Timestamp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -56,6 +57,7 @@ class PetSyncManagerResolveConflictTest {
         val localEntity = testPet(stats = petStats(updatedAt = 3000L)).toEntity()
             .copy(syncStatus = SyncStatus.PENDING, versionMs = 5000L)
         val remoteDto = testPet(stats = petStats(updatedAt = 4000L)).toEntity().toDto()
+            .let { dto -> dto.copy(stats = dto.stats?.copy(version = Timestamp(4L, 0))) }
         whenever { remote.upsertPet(any(), any()) }.thenReturn(Unit)
         // updatedAt у remote новее, но серверная версия старее → локаль побеждает и пушится
         val result = manager.resolveConflict("pet-1", remoteDto, localEntity, allowPush = true)

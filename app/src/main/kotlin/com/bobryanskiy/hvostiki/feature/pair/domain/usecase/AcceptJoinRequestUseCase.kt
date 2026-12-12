@@ -1,6 +1,7 @@
 package com.bobryanskiy.hvostiki.feature.pair.domain.usecase
 
 import com.bobryanskiy.hvostiki.core.domain.error.PairError
+import com.bobryanskiy.hvostiki.core.domain.model.PetPair
 import com.bobryanskiy.hvostiki.core.domain.result.DomainResult
 import com.bobryanskiy.hvostiki.core.domain.result.PairResult
 import com.bobryanskiy.hvostiki.core.domain.result.onFailure
@@ -23,39 +24,39 @@ class AcceptJoinRequestUseCase @Inject constructor(
         pairId: String,
         guestId: String,
         callerId: String
-    ): PairResult<Unit> {
+    ): PairResult<Unit> =
         if (pairId.isBlank() || guestId.isBlank() || callerId.isBlank()) {
             logger.w(TAG, "Invalid input: blank parameters")
-            return DomainResult.Failure(PairError.InvalidInput)
+            DomainResult.Failure(PairError.InvalidInput)
+        } else {
+            when (val pairResult = pairRepository.getPair(pairId)) {
+                is DomainResult.Failure -> pairResult
+                is DomainResult.Success -> pairResult.data?.let { pair ->
+                    acceptIfAllowed(pair, pairId, guestId, callerId)
+                } ?: DomainResult.Failure(PairError.PairNotFound)
+            }
         }
 
-        val pairResult = pairRepository.getPair(pairId)
-        if (pairResult is DomainResult.Failure) return pairResult
-        val pair = (pairResult as DomainResult.Success).data
-            ?: return DomainResult.Failure(PairError.PairNotFound)
-
-        if (pair.userId1 != callerId) {
-            return DomainResult.Failure(PairError.CreatorOnly)
+    private suspend fun acceptIfAllowed(
+        pair: PetPair,
+        pairId: String,
+        guestId: String,
+        callerId: String
+    ): PairResult<Unit> {
+        val error = when {
+            pair.userId1 != callerId -> PairError.CreatorOnly
+            !pair.canAcceptRequests -> PairError.AlreadyJoined
+            pair.pendingRequest?.guestId != guestId -> PairError.InvalidRequest
+            else -> null
         }
+        if (error != null) return DomainResult.Failure(error)
 
-        if (!pair.canAcceptRequests) {
-            return DomainResult.Failure(PairError.AlreadyJoined)
-        }
-
-        val pendingRequest = pair.pendingRequest
-            ?: return DomainResult.Failure(PairError.InvalidRequest)
-
-        if (pendingRequest.guestId != guestId) {
-            return DomainResult.Failure(PairError.InvalidRequest)
-        }
-
-        val hostPetId = pair.currentPetId
         val result = pairRepository.acceptJoinRequest(pairId, guestId)
 
         when (result) {
             is DomainResult.Success -> {
                 logger.d(TAG, "✅ Guest $guestId joined pair $pairId")
-                userRepository.updateUserSession(callerId, hostPetId, pairId)
+                userRepository.updateUserSession(callerId, pair.currentPetId, pairId)
                     .onFailure { logger.w(TAG, "Session cache update failed: $it") }
             }
             is DomainResult.Failure -> {

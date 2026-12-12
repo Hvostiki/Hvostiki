@@ -157,9 +157,37 @@ class JoinPairViewModel @Inject constructor(
     private fun handlePairUpdate(petPair: PetPair) {
         val currentUserId = userRepository.getCurrentUserId() ?: return
 
-        // 0. Нас приняли (покрывает и resume уже принятой пары)
-        if (petPair.userId2 == currentUserId) {
-            if (_uiState.value is JoinPairUiState.Joined) return
+        when {
+            petPair.userId2 == currentUserId -> handleAcceptedPair(petPair, currentUserId)
+
+            petPair.pendingRequest?.guestId == currentUserId &&
+                    petPair.status == PairStatus.PENDING &&
+                    petPair.userId2 == null -> {
+                isResuming = false
+                if (_uiState.value !is JoinPairUiState.WaitingForApproval) {
+                    _uiState.value =
+                        JoinPairUiState.WaitingForApproval(petPair.name, petPair.userId1)
+                }
+            }
+
+            petPair.pendingRequest == null &&
+                    petPair.userId2 == null &&
+                    petPair.status == PairStatus.PENDING &&
+                    (_uiState.value is JoinPairUiState.WaitingForApproval || isResuming) -> {
+                isResuming = false
+                _uiState.value = JoinPairUiState.Error(R.string.error_pair_kicked)
+                pairObservationJob?.cancel()
+            }
+
+            petPair.status == PairStatus.ENDED -> {
+                _uiState.value = JoinPairUiState.Error(R.string.error_pair_kicked)
+                pairObservationJob?.cancel()
+            }
+        }
+    }
+
+    private fun handleAcceptedPair(petPair: PetPair, currentUserId: String) {
+        if (_uiState.value !is JoinPairUiState.Joined) {
             viewModelScope.launch {
                 val petId = petPair.currentPetId
                 sessionRepository.saveActivePetId(petId)
@@ -167,37 +195,6 @@ class JoinPairViewModel @Inject constructor(
                 userRepository.updateUserSession(currentUserId, petId, petPair.id)
                 _uiState.value = JoinPairUiState.Joined(pairId = petPair.id, petId = petId)
             }
-            return
-        }
-
-        // 1. Мы в ожидании (обычный флоу или resume)
-        if (petPair.pendingRequest?.guestId == currentUserId &&
-            petPair.status == PairStatus.PENDING &&
-            petPair.userId2 == null
-        ) {
-            isResuming = false
-            if (_uiState.value !is JoinPairUiState.WaitingForApproval) {
-                _uiState.value = JoinPairUiState.WaitingForApproval(petPair.name, petPair.userId1)
-            }
-            return
-        }
-
-        // 2. Запрос исчез: отклонили, или истёк во время resume
-        if (petPair.pendingRequest == null &&
-            petPair.userId2 == null &&
-            petPair.status == PairStatus.PENDING &&
-            (_uiState.value is JoinPairUiState.WaitingForApproval || isResuming)
-        ) {
-            isResuming = false
-            _uiState.value = JoinPairUiState.Error(R.string.error_pair_request_rejected)
-            pairObservationJob?.cancel()
-            return
-        }
-
-        // 3. Пара завершена
-        if (petPair.status == PairStatus.ENDED) {
-            _uiState.value = JoinPairUiState.Error(R.string.error_pair_kicked)
-            pairObservationJob?.cancel()
         }
     }
 

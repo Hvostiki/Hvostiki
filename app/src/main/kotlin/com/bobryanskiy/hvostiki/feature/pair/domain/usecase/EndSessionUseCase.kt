@@ -1,6 +1,7 @@
 package com.bobryanskiy.hvostiki.feature.pair.domain.usecase
 
 import com.bobryanskiy.hvostiki.core.domain.error.PairError
+import com.bobryanskiy.hvostiki.core.domain.model.PetPair
 import com.bobryanskiy.hvostiki.core.domain.result.DomainResult
 import com.bobryanskiy.hvostiki.core.domain.result.PairResult
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
@@ -26,30 +27,47 @@ class EndSessionUseCase @Inject constructor(
     private val petRepository: PetRepository
 ) : BaseSessionUseCase(pairRepository, logger) {
 
-    suspend operator fun invoke(pairId: String, callerId: String): PairResult<Unit> {
-        val pairResult = validateAndGetPair(pairId, callerId)
-        if (pairResult is DomainResult.Failure) return pairResult
-        val pair = (pairResult as DomainResult.Success).data
+    suspend operator fun invoke(pairId: String, callerId: String): PairResult<Unit> =
+        when (val pairResult = validateAndGetPair(pairId, callerId)) {
+            is DomainResult.Failure -> pairResult
+            is DomainResult.Success -> endPair(pairId, callerId, pairResult.data)
+        }
 
+    private suspend fun endPair(
+        pairId: String,
+        callerId: String,
+        pair: PetPair
+    ): PairResult<Unit> =
         if (pair.userId1 != callerId) {
             logger.w(tag, "User $callerId is not host of pair $pairId")
-            return DomainResult.Failure(PairError.CreatorOnly)
+            DomainResult.Failure(PairError.CreatorOnly)
+        } else {
+            when (val activeCheck = ensurePairActive(pair)) {
+                is DomainResult.Failure -> activeCheck
+                is DomainResult.Success -> finishEndingPair(pairId, callerId, pair)
+            }
         }
 
-        val activeCheck = ensurePairActive(pair)
-        if (activeCheck is DomainResult.Failure) return activeCheck
-
-        val endResult = pairRepository.endSession(pairId, callerId)
-        if (endResult is DomainResult.Failure) {
-            logger.e(tag, "Failed to end pair $pairId in repository")
-            return endResult
+    private suspend fun finishEndingPair(
+        pairId: String,
+        callerId: String,
+        pair: PetPair
+    ): PairResult<Unit> =
+        when (val endResult = pairRepository.endSession(pairId, callerId)) {
+            is DomainResult.Failure -> {
+                logger.e(tag, "Failed to end pair $pairId in repository")
+                endResult
+            }
+            is DomainResult.Success -> {
+                try {
+                    petRepository.updatePairId(pair.currentPetId, null)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    logger.w(tag, "Failed to clear pet's currentPairId", e)
+                }
+                logger.d(tag, "✅ Pair $pairId ended by host $callerId")
+                DomainResult.Success(Unit)
+            }
         }
-
-        try { petRepository.updatePairId(pair.currentPetId, null) }
-        catch (e: CancellationException) { throw e }
-        catch (e: Exception) { logger.w(tag, "Failed to clear pet's currentPairId", e) }
-
-        logger.d(tag, "✅ Pair $pairId ended by host $callerId")
-        return DomainResult.Success(Unit)
-    }
 }

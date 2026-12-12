@@ -48,4 +48,3 @@ Account deletion removes cloud data. Russian and English supported.
 
 
 ## Demo credentials
-hvostiki.demo@yandex.ru / <из менеджера паролей> · пара ACTIVE · статы ~60
