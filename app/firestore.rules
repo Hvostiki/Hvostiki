@@ -188,7 +188,7 @@ service cloud.firestore {
           && pairLinkOk(request.resource.data.profile.current_pair_id)
           && isValidPetName(request.resource.data.profile.name)
           && isValidStats(request.resource.data.stats)
-          && isValidStatsVersion(request.resource.data.stats, {})
+          && isValidStatsVersion(request.resource.data.stats, resource.data.stats)
           && isValidLifeState(request.resource.data.life_state, request.resource.data.stats)
           && noResurrect())
         ||
@@ -200,7 +200,7 @@ service cloud.firestore {
           && profileImmutableOk()
           && isValidPetName(request.resource.data.profile.name)
           && isValidStats(request.resource.data.stats)
-          && isValidStatsVersion(request.resource.data.stats, {})
+          && isValidStatsVersion(request.resource.data.stats, resource.data.stats)
           && isValidLifeState(request.resource.data.life_state, request.resource.data.stats)
           && noResurrect())
       );

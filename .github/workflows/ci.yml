@@ -138,7 +138,7 @@ jobs:
   # ═══════════════════════════════════════════════════════
   build-debug-apk:
     name: 📦 Build Debug APK
-    needs: [unit-test]
+    needs: [unit-test, rules-test]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

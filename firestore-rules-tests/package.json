@@ -9,5 +9,10 @@
     "firebase": "^13.5.0",
     "firebase-tools": "^15.39.0",
     "mocha": "^12.0.3"
+  },
+  "allowScripts": {
+    "@firebase/util@1.15.4": true,
+    "protobufjs@7.6.6": true,
+    "re2@1.27.2": true
   }
 }
