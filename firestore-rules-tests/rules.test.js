@@ -133,6 +133,17 @@ describe("pairs", () => {
       updated_at: Date.now(),
     }));
   });
+  it("host kicks guest (C) succeeds within rules budget", async () => {
+    await seed([
+      ["pets/" + PET, petDoc()],
+      ["pairs/" + PAIR, pairDoc({ status: "ACTIVE", user_id_2: GUEST })],
+    ]);
+    await assertSucceeds(updateDoc(doc(db(HOST), "pairs", PAIR), {
+      status: "PENDING", user_id_2: null, pending_request: null,
+      invite_key: { code: "NEW123", expires_at: Date.now() + 300000 },
+      updated_at: Date.now(),
+    }));
+  });
 });
 
 describe("users", () => {
