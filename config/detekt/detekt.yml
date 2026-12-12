@@ -1,26 +1,22 @@
-build:
-  maxIssues: 0
-  excludeCorrectable: false
-
 complexity:
   LongMethod:
     active: true
-    threshold: 80
+    allowedLines: 80
   LongParameterList:
     active: true
-    functionThreshold: 8
-    constructorThreshold: 12
+    allowedFunctionParameters: 8
+    allowedConstructorParameters: 12
     ignoreDefaultParameters: true
     ignoreDataClasses: true
     ignoreAnnotatedParameter: ['Composable']
   ComplexCondition:
     active: true
-    threshold: 5
+    allowedConditions: 5
   TooManyFunctions:
     active: false
   CyclomaticComplexMethod:
     active: true
-    threshold: 20
+    allowedComplexity: 20
 
 style:
   MagicNumber:
@@ -43,7 +39,13 @@ style:
   ReturnCount:
     active: true
     max: 4
-  UnusedPrivateMember:
+  UnusedPrivateFunction:
+    active: true
+    ignoreAnnotated: ['Preview', 'PreviewLightDark', 'Composable']
+  UnusedPrivateProperty:
+    active: true
+    ignoreAnnotated: ['Preview', 'PreviewLightDark', 'Composable']
+  UnusedPrivateClass:
     active: true
     ignoreAnnotated: ['Preview', 'PreviewLightDark', 'Composable']
 

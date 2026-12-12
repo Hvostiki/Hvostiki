@@ -6,10 +6,12 @@ import com.bobryanskiy.hvostiki.core.domain.util.NameLimits
 object ValidationUtils {
 
     private val FIREBASE_EMAIL_REGEX = Regex(
-        """^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*\.[a-zA-Z]{2,}$"""
+        """^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?
+            |(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*\.[a-zA-Z]{2,}$""".trimMargin()
     )
 
     private const val MAX_EMAIL_LENGTH = 254
+    private const val MIN_PASSWORD_LENGTH = 6
 
     fun getEmailErrorResId(email: String): Int? {
         val trimmed = email.trim()
@@ -23,7 +25,7 @@ object ValidationUtils {
 
     fun getPasswordErrorResId(password: String): Int? = when {
         password.isBlank() -> R.string.error_empty_password
-        password.length < 6 -> R.string.error_short_password
+        password.length < MIN_PASSWORD_LENGTH -> R.string.error_short_password
         else -> null
     }
 
@@ -77,7 +79,7 @@ object ValidationUtils {
     }
 
     private fun containsForbiddenChars(value: String): Boolean {
-        val allowed = Regex("^[\\p{L}\\p{N} '\\-]+$")
+        val allowed = Regex("""^[\p{L}\p{N} '\-]+$""")
         return !allowed.matches(value)
     }
 }

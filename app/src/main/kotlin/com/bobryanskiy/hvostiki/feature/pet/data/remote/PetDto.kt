@@ -1,5 +1,6 @@
 package com.bobryanskiy.hvostiki.feature.pet.data.remote
 
+import com.bobryanskiy.hvostiki.core.domain.model.GameBalanceConfig
 import com.bobryanskiy.hvostiki.data.remote.PetKeys
 import com.google.firebase.firestore.PropertyName
 
@@ -56,7 +57,9 @@ data class StatsDto(
     @get:PropertyName(PetKeys.STATS_HAPPINESS_ANCHOR) @set:PropertyName(PetKeys.STATS_HAPPINESS_ANCHOR)
     var happinessAnchor: Long? = null
 ) {
-    constructor() : this(80, 80, 80, 80, 0L, null, null, null, null)
+    constructor() : this(GameBalanceConfig.DEFAULT.initialStatValue, GameBalanceConfig.DEFAULT.initialStatValue,
+        GameBalanceConfig.DEFAULT.initialStatValue, GameBalanceConfig.DEFAULT.initialStatValue, 0L,
+        null, null, null, null)
 }
 
 data class LifeStateDto(

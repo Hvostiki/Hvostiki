@@ -22,6 +22,7 @@ class BalanceConfigRepositoryImpl @Inject constructor(
     companion object {
         private const val TAG = "BalanceConfig"
         private const val CACHE_EXPIRATION_SECONDS = 3600L
+        private const val MAX_INVITE_TTL_MS = 900_000L
     }
 
     private val _config = MutableStateFlow(GameBalanceConfig.DEFAULT)
@@ -94,7 +95,7 @@ class BalanceConfigRepositoryImpl @Inject constructor(
 
         lifeStateCheckIntervalMs = remoteConfig.getLong("life_state_check_interval_ms"),
         deathPreventionThreshold = remoteConfig.getLong("death_prevention_threshold").toInt(),
-        inviteValidityMs = remoteConfig.getLong("invite_validity_ms").coerceAtMost(900_000L),
+        inviteValidityMs = remoteConfig.getLong("invite_validity_ms").coerceAtMost(MAX_INVITE_TTL_MS),
         initialStatValue = remoteConfig.getLong("initial_stat_value").toInt().coerceIn(1, 100)
     )
 
