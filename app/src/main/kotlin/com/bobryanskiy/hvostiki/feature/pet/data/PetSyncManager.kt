@@ -47,6 +47,9 @@ class PetSyncManager @Inject constructor(
     /**
      * Overload for manual sync (syncPetById) where we already have localEntity.
      */
+    fun newerOf(remote: PetEntity, local: PetEntity?): PetEntity =
+        if (local == null || remote.updatedAt > local.updatedAt) remote else local
+
     private fun isLocalNewer(local: PetEntity, remote: PetEntity): Boolean =
         if (local.versionMs > 0 && remote.versionMs > 0) local.versionMs > remote.versionMs
         else local.updatedAt > remote.updatedAt
