@@ -52,6 +52,18 @@ class PetSyncManagerResolveConflictTest {
     }
 
     @Test
+    fun `server version beats client clock (H4 phase 2)`() = runTest {
+        val localEntity = testPet(stats = petStats(updatedAt = 3000L)).toEntity()
+            .copy(syncStatus = SyncStatus.PENDING, versionMs = 5000L)
+        val remoteDto = testPet(stats = petStats(updatedAt = 4000L)).toEntity().toDto()
+        whenever { remote.upsertPet(any(), any()) }.thenReturn(Unit)
+        // updatedAt у remote новее, но серверная версия старее → локаль побеждает и пушится
+        val result = manager.resolveConflict("pet-1", remoteDto, localEntity, allowPush = true)
+        assertEquals(SyncStatus.SYNCED, result.syncStatus)
+        verifyBlocking(remote) { upsertPet(eq("pet-1"), any()) }
+    }
+
+    @Test
     fun `remote newer pulls`() = runTest {
         val localEntity = testPet(stats = petStats(updatedAt = 1000L)).toEntity()
         val remoteDto = testPet(stats = petStats(updatedAt = 2000L)).toEntity().toDto()

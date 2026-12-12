@@ -3,6 +3,7 @@ package com.bobryanskiy.hvostiki.feature.pet.data.remote
 import com.bobryanskiy.hvostiki.core.data.remote.firestoreDocumentFlow
 import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.bobryanskiy.hvostiki.data.remote.PetKeys
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Source
 import kotlinx.coroutines.flow.Flow
@@ -35,7 +36,26 @@ class FirestorePetRemoteDataSource @Inject constructor(
         db.collection(PetKeys.PETS).document(petId).get(Source.CACHE).await().toObject(PetDto::class.java)
 
     override suspend fun upsertPet(petId: String, dto: PetDto) {
-        db.collection(PetKeys.PETS).document(petId).set(dto).await()
+        val s = dto.stats ?: StatsDto()
+        val stats = mapOf(
+            PetKeys.STATS_HUNGER to s.hunger,
+            PetKeys.STATS_ENERGY to s.energy,
+            PetKeys.STATS_CLEANLINESS to s.cleanliness,
+            PetKeys.STATS_HAPPINESS to s.happiness,
+            PetKeys.STATS_UPDATED_AT to s.updatedAt,
+            PetKeys.STATS_HUNGER_ANCHOR to s.hungerAnchor,
+            PetKeys.STATS_ENERGY_ANCHOR to s.energyAnchor,
+            PetKeys.STATS_CLEANLINESS_ANCHOR to s.cleanlinessAnchor,
+            PetKeys.STATS_HAPPINESS_ANCHOR to s.happinessAnchor,
+            PetKeys.STATS_VERSION to FieldValue.serverTimestamp()
+        )
+        db.collection(PetKeys.PETS).document(petId).set(
+            mapOf(
+                PetKeys.PROFILE to dto.profile,
+                PetKeys.STATS to stats,
+                PetKeys.LIFE_STATE to dto.lifeState
+            )
+        ).await()
     }
 
     override suspend fun updatePetStats(
@@ -61,7 +81,8 @@ class FirestorePetRemoteDataSource @Inject constructor(
                     PetKeys.STATS_ENERGY_ANCHOR to energyAnchor,
                     PetKeys.STATS_CLEANLINESS_ANCHOR to cleanlinessAnchor,
                     PetKeys.STATS_HAPPINESS_ANCHOR to happinessAnchor,
-                    PetKeys.STATS_UPDATED_AT to updatedAt
+                    PetKeys.STATS_UPDATED_AT to updatedAt,
+                    PetKeys.STATS_VERSION to FieldValue.serverTimestamp()
             )
         ).await()
     }
@@ -78,7 +99,8 @@ class FirestorePetRemoteDataSource @Inject constructor(
                 "${PetKeys.LIFE_STATE}.${PetKeys.LIFE_STATE_STATUS}" to status,
                 "${PetKeys.LIFE_STATE}.${PetKeys.LIFE_STATE_DEATH_CAUSE}" to deathCause,
                 "${PetKeys.LIFE_STATE}.${PetKeys.LIFE_STATE_DIED_AT}" to diedAt,
-                "${PetKeys.STATS}.${PetKeys.STATS_UPDATED_AT}" to updatedAt
+                "${PetKeys.STATS}.${PetKeys.STATS_UPDATED_AT}" to updatedAt,
+                "${PetKeys.STATS}.${PetKeys.STATS_VERSION}" to FieldValue.serverTimestamp()
             )
         ).await()
     }
@@ -87,7 +109,8 @@ class FirestorePetRemoteDataSource @Inject constructor(
         db.collection(PetKeys.PETS).document(petId).update(
             mapOf(
                 "${PetKeys.PROFILE}.${PetKeys.PROFILE_CURRENT_PAIR_ID}" to pairId,
-                "${PetKeys.STATS}.${PetKeys.STATS_UPDATED_AT}" to updatedAt
+                "${PetKeys.STATS}.${PetKeys.STATS_UPDATED_AT}" to updatedAt,
+                "${PetKeys.STATS}.${PetKeys.STATS_VERSION}" to FieldValue.serverTimestamp()
             )
         ).await()
     }
@@ -96,7 +119,8 @@ class FirestorePetRemoteDataSource @Inject constructor(
         db.collection(PetKeys.PETS).document(petId).update(
             mapOf(
                 "${PetKeys.PROFILE}.${PetKeys.PROFILE_NAME}" to name,
-                "${PetKeys.STATS}.${PetKeys.STATS_UPDATED_AT}" to updatedAt
+                "${PetKeys.STATS}.${PetKeys.STATS_UPDATED_AT}" to updatedAt,
+                "${PetKeys.STATS}.${PetKeys.STATS_VERSION}" to FieldValue.serverTimestamp()
             )
         ).await()
     }

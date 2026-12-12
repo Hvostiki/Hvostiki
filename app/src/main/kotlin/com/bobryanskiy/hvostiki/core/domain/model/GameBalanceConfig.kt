@@ -44,9 +44,10 @@ data class GameBalanceConfig(
     // Death prevention
     val deathPreventionThreshold: Int = 5,
 
-    val inviteValidityMs: Long = 5 * 60 * 1000L
+    val inviteValidityMs: Long = INVITE_VALIDITY_MS
 ) {
     companion object {
         val DEFAULT = GameBalanceConfig()
+        const val INVITE_VALIDITY_MS = 5 * 60 * 1000L
     }
 }

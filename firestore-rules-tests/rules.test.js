@@ -23,6 +23,7 @@ const petDoc = (over = {}) => ({
   life_state: { life_status: "NORMAL", death_cause: null },
   ...over,
 });
+const { FieldValue, Timestamp } = require("firebase/firestore");
 const pairDoc = (over = {}) => ({
   user_id_1: HOST, user_id_2: null, status: "PENDING", name: "Pair",
   current_pet_id: PET, updated_at: Date.now(),
@@ -99,6 +100,30 @@ describe("pets", () => {
     ]);
     await assertSucceeds(updateDoc(doc(db(HOST), "pets", PET), { "stats.hunger": 55 }));
   });
+  it("owner stats update with serverTimestamp version succeeds", async () => {
+    await seed([["pets/" + PET, petDoc()]]);
+    await assertSucceeds(updateDoc(doc(db(HOST), "pets", PET), {
+      "stats.hunger": 60, "stats.version": FieldValue.serverTimestamp(),
+    }));
+  });
+   it("forged literal version is rejected", async () => {
+    await seed([["pets/" + PET, petDoc()]]);
+    await assertFails(updateDoc(doc(db(HOST), "pets", PET), {
+      "stats.hunger": 60, "stats.version": Timestamp.fromMillis(Date.now()),
+    }));
+  });
+   it("legacy doc without version accepts first sentinel write", async () => {
+    await seed([["pets/" + PET, petDoc()]]); // stats.version отсутствует
+    await assertSucceeds(updateDoc(doc(db(HOST), "pets", PET), {
+      "stats.energy": 70, "stats.version": FieldValue.serverTimestamp(),
+    }));
+  });
+   it("owner renames pet with version sentinel", async () => {
+    await seed([["pets/" + PET, petDoc()]]);
+    await assertSucceeds(updateDoc(doc(db(HOST), "pets", PET), {
+      "profile.name": "Renamed", "stats.version": FieldValue.serverTimestamp(),
+    }));
+  });
 });
 
 describe("pairs", () => {
@@ -142,6 +167,34 @@ describe("pairs", () => {
       status: "PENDING", user_id_2: null, pending_request: null,
       invite_key: { code: "NEW123", expires_at: Date.now() + 300000 },
       updated_at: Date.now(),
+    }));
+  });
+  it("pair rename by member succeeds", async () => {
+    await seed([
+      ["pets/" + PET, petDoc()],
+      ["pairs/" + PAIR, pairDoc({ status: "ACTIVE", user_id_2: GUEST })],
+    ]);
+    await assertSucceeds(updateDoc(doc(db(GUEST), "pairs", PAIR), {
+      name: "Renamed pair", updated_at: Date.now(),
+    }));
+  });
+   it("host regenerates invite (A) succeeds", async () => {
+    await seed([
+      ["pets/" + PET, petDoc()],
+      ["pairs/" + PAIR, pairDoc()],
+    ]);
+    await assertSucceeds(updateDoc(doc(db(HOST), "pairs", PAIR), {
+      invite_key: { code: "ZZZ999", expires_at: Date.now() + 300000 },
+      updated_at: Date.now(),
+    }));
+  });
+   it("guest leaves (D) succeeds", async () => {
+    await seed([
+      ["pets/" + PET, petDoc()],
+      ["pairs/" + PAIR, pairDoc({ status: "ACTIVE", user_id_2: GUEST })],
+    ]);
+    await assertSucceeds(updateDoc(doc(db(GUEST), "pairs", PAIR), {
+      status: "PENDING", user_id_2: null, invite_key: null, updated_at: Date.now(),
     }));
   });
 });

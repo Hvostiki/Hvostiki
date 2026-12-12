@@ -25,63 +25,78 @@ class DeleteAccountUseCase @Inject constructor(
 
         val failures = mutableListOf<String>()
 
-        // 1. Мои pending-запросы в чужие пары
-        when (val pending = pairRepository.getPairsWherePendingGuest(uid)) {
-            is DomainResult.Success -> pending.data.forEach { pair ->
-                if (pairRepository.cancelJoinRequest(pair.id, uid) !is DomainResult.Success)
-                    failures += "cancelJoin:${pair.id}"
-            }
-            is DomainResult.Failure -> failures += "listPending:${pending.error}"
-        }
+        failures += cleanupPendingRequests(uid)
+        failures += cleanupGuestPairs(uid)
+        failures += cleanupHostPairs(uid)
+        failures += cleanupOwnedPets(uid)
 
-        // 2. Пары, где я гость
-        when (val guest = pairRepository.getPairsWhereGuest(uid)) {
-            is DomainResult.Success -> guest.data.forEach { pair ->
-                if (pair.status == PairStatus.ACTIVE) {
-                    if (pairRepository.leaveSession(pair.id, uid) !is DomainResult.Success)
-                        failures += "leave:${pair.id}"
-                }
-            }
-            is DomainResult.Failure -> failures += "listGuest:${guest.error}"
-        }
-
-        // 3. Пары, где я хост: завершить и удалить
-        when (val host = pairRepository.getPairsWhereHost(uid)) {
-            is DomainResult.Success -> host.data.forEach { pair ->
-                if (pair.status == PairStatus.ACTIVE) {
-                    if (pairRepository.endSession(pair.id, uid) !is DomainResult.Success)
-                        failures += "end:${pair.id}"
-                }
-                if (pairRepository.deletePair(pair.id) !is DomainResult.Success)
-                    failures += "deletePair:${pair.id}"
-            }
-            is DomainResult.Failure -> failures += "listHost:${host.error}"
-        }
-
-        // 4. Мои петы из облака
-        when (val owned = petRepository.syncPetsForOwner(uid)) {
-            is DomainResult.Success -> owned.data.forEach { pet ->
-                if (petRepository.deletePet(pet.id) !is DomainResult.Success)
-                    failures += "deletePet:${pet.id}"
-            }
-            is DomainResult.Failure -> failures += "listPets:${owned.error}"
-        }
-
-        // 5. users-док
         localTeardownUseCase()
         if (userRepository.deleteProfile(uid) !is DomainResult.Success)
             failures += "deleteProfile"
 
-        // 6. Auth удаляем ТОЛЬКО после полной облачной зачистки (data-deletion compliance):
-        // иначе аккаунт исчезнет, а документы останутся сиротами навсегда
         if (failures.isNotEmpty()) {
             logger.e(TAG, "Cloud cleanup incomplete, account kept: $failures")
             return false
         }
         val ok = authRepository.deleteAccount() is DomainResult.Success
 
-        // 7. Локальная зачистка (та же, что в logout)
         logger.d(TAG, "Account deletion finished: $ok")
         return ok
+    }
+
+    private suspend fun cleanupPendingRequests(uid: String): List<String> {
+        val failures = mutableListOf<String>()
+        when (val pending = pairRepository.getPairsWherePendingGuest(uid)) {
+            is DomainResult.Success -> pending.data.forEach { pair ->
+                if (pairRepository.cancelJoinRequest(pair.id, uid) !is DomainResult.Success)
+                    failures += "cancelJoin:${pair.id}"
+            }
+
+            is DomainResult.Failure -> failures += "listPending:${pending.error}"
+        }
+        return failures
+    }
+
+    private suspend fun cleanupGuestPairs(uid: String): List<String> {
+        val failures = mutableListOf<String>()
+        when (val guest = pairRepository.getPairsWhereGuest(uid)) {
+            is DomainResult.Success -> guest.data.forEach { pair ->
+                if (pair.status == PairStatus.ACTIVE &&
+                    pairRepository.leaveSession(pair.id, uid) !is DomainResult.Success
+                ) failures += "leave:${pair.id}"
+            }
+
+            is DomainResult.Failure -> failures += "listGuest:${guest.error}"
+        }
+        return failures
+    }
+
+    private suspend fun cleanupHostPairs(uid: String): List<String> {
+        val failures = mutableListOf<String>()
+        when (val host = pairRepository.getPairsWhereHost(uid)) {
+            is DomainResult.Success -> host.data.forEach { pair ->
+                if (pair.status == PairStatus.ACTIVE &&
+                    pairRepository.endSession(pair.id, uid) !is DomainResult.Success
+                ) failures += "end:${pair.id}"
+                if (pairRepository.deletePair(pair.id) !is DomainResult.Success)
+                    failures += "deletePair:${pair.id}"
+            }
+
+            is DomainResult.Failure -> failures += "listHost:${host.error}"
+        }
+        return failures
+    }
+
+    private suspend fun cleanupOwnedPets(uid: String): List<String> {
+        val failures = mutableListOf<String>()
+        when (val owned = petRepository.syncPetsForOwner(uid)) {
+            is DomainResult.Success -> owned.data.forEach { pet ->
+                if (petRepository.deletePet(pet.id) !is DomainResult.Success)
+                    failures += "deletePet:${pet.id}"
+            }
+
+            is DomainResult.Failure -> failures += "listPets:${owned.error}"
+        }
+        return failures
     }
 }

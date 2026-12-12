@@ -13,6 +13,9 @@ import com.bobryanskiy.hvostiki.feature.pet.data.remote.PetDto
 import com.bobryanskiy.hvostiki.feature.pet.data.remote.ProfileDto
 import com.bobryanskiy.hvostiki.feature.pet.data.remote.StatsDto
 
+private const val MILLIS_PER_SECOND = 1000L
+private const val NANOS_PER_MILLI = 1_000_000L
+
 /**
  * Firestore → Room.
  *
@@ -44,7 +47,8 @@ fun PetDto.toEntity(petId: String): PetEntity {
         happinessAnchor = s.happinessAnchor ?: s.updatedAt,
         diedAt = l.diedAt,
         syncStatus = SyncStatus.SYNCED,
-        remoteConfirmed = true
+        remoteConfirmed = true,
+        versionMs = s.version?.let { it.seconds * MILLIS_PER_SECOND + it.nanoseconds / NANOS_PER_MILLI } ?: 0L
     )
 }
 

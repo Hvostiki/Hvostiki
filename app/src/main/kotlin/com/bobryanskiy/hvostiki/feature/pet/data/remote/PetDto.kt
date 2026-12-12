@@ -2,6 +2,7 @@ package com.bobryanskiy.hvostiki.feature.pet.data.remote
 
 import com.bobryanskiy.hvostiki.core.domain.model.GameBalanceConfig
 import com.bobryanskiy.hvostiki.data.remote.PetKeys
+import com.google.firebase.Timestamp
 import com.google.firebase.firestore.PropertyName
 
 /**
@@ -39,13 +40,13 @@ data class ProfileDto(
 
 data class StatsDto(
     @get:PropertyName(PetKeys.STATS_HUNGER) @set:PropertyName(PetKeys.STATS_HUNGER)
-    var hunger: Int = 80,
+    var hunger: Int = GameBalanceConfig.DEFAULT.initialStatValue,
     @get:PropertyName(PetKeys.STATS_ENERGY) @set:PropertyName(PetKeys.STATS_ENERGY)
-    var energy: Int = 80,
+    var energy: Int = GameBalanceConfig.DEFAULT.initialStatValue,
     @get:PropertyName(PetKeys.STATS_CLEANLINESS) @set:PropertyName(PetKeys.STATS_CLEANLINESS)
-    var cleanliness: Int = 80,
+    var cleanliness: Int = GameBalanceConfig.DEFAULT.initialStatValue,
     @get:PropertyName(PetKeys.STATS_HAPPINESS) @set:PropertyName(PetKeys.STATS_HAPPINESS)
-    var happiness: Int = 80,
+    var happiness: Int = GameBalanceConfig.DEFAULT.initialStatValue,
     @get:PropertyName(PetKeys.STATS_UPDATED_AT) @set:PropertyName(PetKeys.STATS_UPDATED_AT)
     var updatedAt: Long = 0L,
     @get:PropertyName(PetKeys.STATS_HUNGER_ANCHOR) @set:PropertyName(PetKeys.STATS_HUNGER_ANCHOR)
@@ -55,11 +56,13 @@ data class StatsDto(
     @get:PropertyName(PetKeys.STATS_CLEANLINESS_ANCHOR) @set:PropertyName(PetKeys.STATS_CLEANLINESS_ANCHOR)
     var cleanlinessAnchor: Long? = null,
     @get:PropertyName(PetKeys.STATS_HAPPINESS_ANCHOR) @set:PropertyName(PetKeys.STATS_HAPPINESS_ANCHOR)
-    var happinessAnchor: Long? = null
+    var happinessAnchor: Long? = null,
+    @get:PropertyName(PetKeys.STATS_VERSION) @set:PropertyName(PetKeys.STATS_VERSION)
+    var version: Timestamp? = null
 ) {
     constructor() : this(GameBalanceConfig.DEFAULT.initialStatValue, GameBalanceConfig.DEFAULT.initialStatValue,
         GameBalanceConfig.DEFAULT.initialStatValue, GameBalanceConfig.DEFAULT.initialStatValue, 0L,
-        null, null, null, null)
+        null, null, null, null, null)
 }
 
 data class LifeStateDto(

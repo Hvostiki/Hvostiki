@@ -22,4 +22,5 @@ object PetColumns {
     const val DIED_AT = "died_at"
     const val SYNC_STATUS = "sync_status"
     const val REMOTE_CONFIRMED = "remote_confirmed"
+    const val VERSION_MS = "version_ms"
 }

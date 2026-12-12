@@ -8,7 +8,7 @@ import com.bobryanskiy.hvostiki.feature.pet.data.local.PetEntity
 
 @Database(
     entities = [PetEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 @TypeConverters(Converters::class)

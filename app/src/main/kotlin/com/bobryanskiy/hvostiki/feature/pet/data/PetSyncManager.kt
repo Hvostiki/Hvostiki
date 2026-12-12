@@ -47,8 +47,9 @@ class PetSyncManager @Inject constructor(
     /**
      * Overload for manual sync (syncPetById) where we already have localEntity.
      */
-fun newerOf(remote: PetEntity, local: PetEntity?): PetEntity =
-    if (local == null || remote.updatedAt > local.updatedAt) remote else local
+    private fun isLocalNewer(local: PetEntity, remote: PetEntity): Boolean =
+        if (local.versionMs > 0 && remote.versionMs > 0) local.versionMs > remote.versionMs
+        else local.updatedAt > remote.updatedAt
 
     suspend fun resolveConflict(
         petId: String,
@@ -64,12 +65,12 @@ fun newerOf(remote: PetEntity, local: PetEntity?): PetEntity =
                 localEntity.copy(syncStatus = SyncStatus.SYNCED, remoteConfirmed = true)
             }
             remoteDto == null -> localEntity.copy(syncStatus = SyncStatus.PENDING)
-            localEntity.updatedAt > (remoteDto.stats?.updatedAt ?: 0L) && allowPush -> {
+            isLocalNewer(localEntity, remoteDto.toEntity(petId)) && allowPush -> {
                 logger.d(TAG, "⬆️ Local newer, pushing to cloud")
                 remote.upsertPet(petId, localEntity.toDto())
                 localEntity.copy(syncStatus = SyncStatus.SYNCED, remoteConfirmed = true)
             }
-            localEntity.updatedAt > (remoteDto.stats?.updatedAt ?: 0L) ->
+            isLocalNewer(localEntity, remoteDto.toEntity(petId)) ->
                 localEntity.copy(syncStatus = SyncStatus.PENDING)
             (remoteDto.stats?.updatedAt ?: 0L) > localEntity.updatedAt -> {
                 logger.d(TAG, "⬇️ Remote newer, pulling to local")

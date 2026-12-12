@@ -16,6 +16,7 @@ object PetKeys {
     const val STATS_CLEANLINESS = "cleanliness"
     const val STATS_HAPPINESS = "happiness"
     const val STATS_UPDATED_AT = "updated_at"
+    const val STATS_VERSION = "version"
     const val STATS_HUNGER_ANCHOR = "hunger_anchor"
     const val STATS_ENERGY_ANCHOR = "energy_anchor"
     const val STATS_CLEANLINESS_ANCHOR = "cleanliness_anchor"

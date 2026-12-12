@@ -155,6 +155,12 @@ service cloud.firestore {
           || pairData(pairId).status != 'ACTIVE';
       }
 
+      function isValidStatsVersion(reqStats, curStats) {
+        return reqStats.version is timestamp
+          && reqStats.version == request.time
+          && (!('version' in curStats) || reqStats.version > curStats.version);
+        }
+
       allow get: if resource == null || isPetOwner() || isCoOwner();
       allow list: if isPetOwner() || isCoOwner();
 
@@ -169,6 +175,7 @@ service cloud.firestore {
         && request.resource.data.profile.created_at > 0
         && isValidPetName(request.resource.data.profile.name)
         && isValidStats(request.resource.data.stats)
+        && isValidStatsVersion(request.resource.data.stats, {})
         && isValidLifeState(request.resource.data.life_state, request.resource.data.stats);
 
       allow update: if isAuthenticated() && (
@@ -181,6 +188,7 @@ service cloud.firestore {
           && pairLinkOk(request.resource.data.profile.current_pair_id)
           && isValidPetName(request.resource.data.profile.name)
           && isValidStats(request.resource.data.stats)
+          && isValidStatsVersion(request.resource.data.stats, {})
           && isValidLifeState(request.resource.data.life_state, request.resource.data.stats)
           && noResurrect())
         ||
@@ -192,6 +200,7 @@ service cloud.firestore {
           && profileImmutableOk()
           && isValidPetName(request.resource.data.profile.name)
           && isValidStats(request.resource.data.stats)
+          && isValidStatsVersion(request.resource.data.stats, {})
           && isValidLifeState(request.resource.data.life_state, request.resource.data.stats)
           && noResurrect())
       );
