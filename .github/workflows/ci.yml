@@ -131,7 +131,7 @@ jobs:
 
       - name: Run rules tests on emulator
         working-directory: firestore-rules-tests
-        run: firebase emulators:exec --only firestore --project hvostiki-test "npm test"
+        run: npm test
 
   # ═══════════════════════════════════════════════════════
   # 4. Debug APK (для тестирования в PR)

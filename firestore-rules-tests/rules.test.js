@@ -40,7 +40,7 @@ before(async () => {
     },
   });
 });
-after(async () => { await env.cleanup(); });
+after(async () => { if (env) await env.cleanup(); });
 beforeEach(async () => { await env.clearFirestore(); });
 
 // ОДИН firestore() на контекст: harness не переживает повторный вызов
