@@ -2,6 +2,7 @@ package com.bobryanskiy.hvostiki.feature.pet.domain
 
 import com.bobryanskiy.hvostiki.core.domain.model.Pet
 import com.bobryanskiy.hvostiki.core.domain.model.PetLifeState
+import com.bobryanskiy.hvostiki.core.domain.model.PetStats
 import com.bobryanskiy.hvostiki.core.domain.result.PetResult
 import com.bobryanskiy.hvostiki.core.domain.result.SyncResult
 import kotlinx.coroutines.flow.Flow
@@ -21,6 +22,7 @@ interface PetRepository {
                             cleanlinessAnchor: Long,
                             happinessAnchor: Long): PetResult<Unit>
     suspend fun updateCriticalState(petId: String, state: PetLifeState): PetResult<Unit>
+    suspend fun settleDecay(petId: String, stats: PetStats, state: PetLifeState): PetResult<Unit>
     suspend fun updatePairId(petId: String, pairId: String?): PetResult<Unit>
     suspend fun updatePetName(petId: String, name: String): PetResult<Unit>
     suspend fun deletePet(petId: String): PetResult<Unit>

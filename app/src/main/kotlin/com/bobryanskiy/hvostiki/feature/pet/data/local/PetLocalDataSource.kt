@@ -1,7 +1,9 @@
 package com.bobryanskiy.hvostiki.feature.pet.data.local
 
 import com.bobryanskiy.hvostiki.core.domain.model.DeathCause
+import com.bobryanskiy.hvostiki.core.domain.model.PetLifeState
 import com.bobryanskiy.hvostiki.core.domain.model.PetLifeStatus
+import com.bobryanskiy.hvostiki.core.domain.model.PetStats
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -26,7 +28,6 @@ interface PetLocalDataSource {
         happinessAnchor: Long,
         timestamp: Long
     )
-
     suspend fun updateLifeState(
         petId: String,
         status: PetLifeStatus,
@@ -34,7 +35,12 @@ interface PetLocalDataSource {
         diedAt: Long?,
         timestamp: Long
     )
-
+    suspend fun updateStatsAndState(
+        petId: String,
+        stats: PetStats,
+        state: PetLifeState,
+        timestamp: Long
+    )
     suspend fun updatePairId(petId: String, pairId: String?, timestamp: Long)
     suspend fun updateName(petId: String, name: String, timestamp: Long)
     suspend fun deletePet(petId: String)

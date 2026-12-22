@@ -55,17 +55,21 @@ fun <T> firestoreDocumentFlow(
             }
             return@addSnapshotListener
         }
-        val value = if (snapshot != null && snapshot.exists()) {
-            try {
+        if (snapshot != null && snapshot.exists()) {
+            val value = try {
                 parse(snapshot)
             } catch (e: Exception) {
-                logger.e(tag, "Failed to parse $label", e)
-                null
+                // Ошибка парсинга НЕ должна выглядеть как «документ исчез»:
+                // null запускает reconcile и может удалить локальную копию.
+                // Закрываем с ошибкой → retryWithBackoff переподключит листенер.
+                logger.e(tag, "Failed to parse $label, retrying (not treating as absence)", e)
+                close(e)
+                return@addSnapshotListener
             }
+            trySend(value)
         } else {
-            null
+            trySend(null)
         }
-        trySend(value)
     }
     awaitClose {
         registration.remove()

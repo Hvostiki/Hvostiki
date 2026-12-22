@@ -1,7 +1,9 @@
 package com.bobryanskiy.hvostiki.feature.pet.data.local
 
 import com.bobryanskiy.hvostiki.core.domain.model.DeathCause
+import com.bobryanskiy.hvostiki.core.domain.model.PetLifeState
 import com.bobryanskiy.hvostiki.core.domain.model.PetLifeStatus
+import com.bobryanskiy.hvostiki.core.domain.model.PetStats
 import com.bobryanskiy.hvostiki.core.domain.model.SyncStatus
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
@@ -42,6 +44,19 @@ class RoomPetLocalDataSource @Inject constructor(
         diedAt: Long?,
         timestamp: Long
     ) = petDao.updateLifeState(petId, status, deathCause, diedAt, timestamp, SyncStatus.PENDING)
+
+    override suspend fun updateStatsAndState(
+        petId: String,
+        stats: PetStats,
+        state: PetLifeState,
+        timestamp: Long
+    ) = petDao.updateStatsAndLifeState(
+        petId,
+        stats.hunger, stats.energy, stats.cleanliness, stats.happiness,
+        stats.hungerAnchor, stats.energyAnchor, stats.cleanlinessAnchor, stats.happinessAnchor,
+        state.status, state.deathCause, state.diedAt,
+        timestamp, SyncStatus.PENDING
+    )
 
     override suspend fun updatePairId(petId: String, pairId: String?, timestamp: Long) =
         petDao.updatePairId(petId, pairId, timestamp, SyncStatus.PENDING)

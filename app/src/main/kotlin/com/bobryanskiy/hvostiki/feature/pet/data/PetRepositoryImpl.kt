@@ -15,6 +15,7 @@ import com.bobryanskiy.hvostiki.core.logging.AppLogger
 import com.bobryanskiy.hvostiki.core.notification.NotificationHelper
 import com.bobryanskiy.hvostiki.core.di.IoDispatcher
 import com.bobryanskiy.hvostiki.core.domain.model.PetLifeStatus
+import com.bobryanskiy.hvostiki.core.domain.model.PetStats
 import com.bobryanskiy.hvostiki.core.domain.repository.SessionRepository
 import com.bobryanskiy.hvostiki.core.domain.result.onFailure
 import com.bobryanskiy.hvostiki.feature.auth.domain.AuthRepository
@@ -24,8 +25,10 @@ import com.bobryanskiy.hvostiki.feature.pet.data.local.PetLocalDataSource
 import com.bobryanskiy.hvostiki.feature.pet.data.mapper.toDomain
 import com.bobryanskiy.hvostiki.feature.pet.data.mapper.toDto
 import com.bobryanskiy.hvostiki.feature.pet.data.mapper.toEntity
+import com.bobryanskiy.hvostiki.feature.pet.data.remote.LifeStateDto
 import com.bobryanskiy.hvostiki.feature.pet.data.remote.PetDto
 import com.bobryanskiy.hvostiki.feature.pet.data.remote.PetRemoteDataSource
+import com.bobryanskiy.hvostiki.feature.pet.data.remote.StatsDto
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -116,10 +119,38 @@ class PetRepositoryImpl @Inject constructor(
         val localEntity = local.getPet(petId)
         if (localEntity == null) {
             clearPetPointer(petId)
-        } else {
-            logger.w(TAG, "Access lost for locally-owned pet $petId, trusting server, cleaning")
-            cleanupOrphan(petId)
+            return
         }
+        // Одноразовая верификация: отличаем «документ удалён / доступ отозван»
+        // от транзиентной ошибки. Удалять локальную копию вслепую нельзя.
+        val remoteNow = try {
+            remote.getPet(petId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: FirebaseFirestoreException) {
+            if (e.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
+                val uid = authRepository.getCurrentUserId()
+                if (uid != null && localEntity.ownerUserId == uid) {
+                    // Владелец по правилам не может потерять доступ к своему пету:
+                    // это сбой оценки rules, а не кик. Локальную копию сохраняем.
+                    logger.w(TAG, "PERMISSION_DENIED for own pet $petId, keeping local copy")
+                    return
+                }
+                null // гость: доступ реально отозван (кик) — чистим ниже
+            } else {
+                logger.w(TAG, "Transient verify error for $petId, keeping local copy", e)
+                return
+            }
+        } catch (e: Exception) {
+            logger.w(TAG, "Verify get failed for $petId, keeping local copy", e)
+            return
+        }
+        if (remoteNow != null) {
+            logger.w(TAG, "Pet $petId still exists remotely (transient deny), keeping local copy")
+            return
+        }
+        logger.w(TAG, "Pet $petId gone remotely, trusting server, cleaning")
+        cleanupOrphan(petId)
     }
 
     private suspend fun clearPetPointer(petId: String) {
@@ -199,8 +230,19 @@ class PetRepositoryImpl @Inject constructor(
             state.copy(diedAt = now) else state
         local.updateLifeState(petId, stamped.status, stamped.deathCause, stamped.diedAt, now)
         if (authRepository.isLoggedIn()) {
+            scheduleLifeSync(petId, stamped, now)
+        }
+    }
+    override suspend fun settleDecay(petId: String, stats: PetStats, state: PetLifeState): PetResult<Unit> = execute {
+        val now = clock.currentTimeMillis()
+        val stamped = if (state.status == PetLifeStatus.DEAD && state.diedAt == null)
+            state.copy(diedAt = now) else state
+        local.updateStatsAndState(petId, stats, stamped, now)
+        if (authRepository.isLoggedIn()) {
             val dto = local.getPet(petId)?.toDto()
-            if (dto != null) scheduleSync(petId, dto)
+            val s = dto?.stats
+            val l = dto?.lifeState
+            if (s != null && l != null) scheduleStateSync(petId, s, l)
         }
     }
 
@@ -316,6 +358,29 @@ class PetRepositoryImpl @Inject constructor(
     }
 
     override suspend fun syncAllPending(): SyncResult<Int> = petSyncManager.syncPending()
+
+    private fun scheduleLifeSync(petId: String, state: PetLifeState, updatedAt: Long) {
+        syncScope.launch {
+            try {
+                remote.updatePetLifeState(
+                    petId, state.status.name, state.deathCause?.name, state.diedAt, updatedAt
+                )
+                local.markSynced(petId)
+            } catch (e: Exception) {
+                logger.w(TAG, "Remote updateLifeState failed for $petId", e)
+            }
+        }
+    }
+    private fun scheduleStateSync(petId: String, stats: StatsDto, lifeState: LifeStateDto) {
+        syncScope.launch {
+            try {
+                remote.updatePetStatsAndLifeState(petId, stats, lifeState)
+                local.markSynced(petId)
+            } catch (e: Exception) {
+                logger.w(TAG, "Remote settle failed for $petId", e)
+            }
+        }
+    }
 
     private fun scheduleSync(petId: String, dto: PetDto) {
         pendingSyncJobs[petId] = syncScope.launch {

@@ -5,6 +5,7 @@ import com.bobryanskiy.hvostiki.core.domain.model.GameBalanceConfig
 import com.bobryanskiy.hvostiki.core.domain.model.Pet
 import com.bobryanskiy.hvostiki.core.domain.model.PetAction
 import com.bobryanskiy.hvostiki.core.domain.model.PetLifeStatus
+import com.bobryanskiy.hvostiki.core.domain.model.PetStats
 import com.bobryanskiy.hvostiki.core.domain.repository.BalanceConfigRepository
 import com.bobryanskiy.hvostiki.core.domain.result.DomainResult
 import com.bobryanskiy.hvostiki.core.domain.result.PetResult
@@ -50,15 +51,19 @@ class ApplyPetActionUseCase @Inject constructor(
     ): PetResult<Unit> {
         val currentTime = clock.currentTimeMillis()
         val livePet = calculateLiveStatsUseCase(pet, currentTime)
-        val applied = livePet.stats.applyAction(action, currentTime, config)
-        val newStats = applied.copy(
-            hunger = applied.hunger.coerceAtLeast(1),
-            energy = applied.energy.coerceAtLeast(1),
-            cleanliness = applied.cleanliness.coerceAtLeast(1),
-            happiness = applied.happiness.coerceAtLeast(1),
-        )
+        // Decay мог уже довести стат до нуля, пока смерть не зафиксирована:
+        // пет мёртв, действие не воскрешает. Фиксируем смерть атомарно.
+        val liveState = evaluateStateUseCase(livePet.stats)
+        if (liveState.status == PetLifeStatus.DEAD) {
+            val settled = calculateLiveStatsUseCase.settle(pet, currentTime)
+            petRepository.settleDecay(petId, settled.stats, liveState)
+            return DomainResult.Failure(PetError.ActionBlocked)
+        }
+        val newStats = livePet.stats.applyAction(action, currentTime, config)
+        if (!isActionAllowed(livePet.stats, newStats, action, config)) {
+            return DomainResult.Failure(PetError.ActionWouldKillPet)
+        }
         val newState = evaluateStateUseCase(newStats)
-
         val statsResult = petRepository.updateStats(
             petId = petId,
             hunger = newStats.hunger,
@@ -74,5 +79,34 @@ class ApplyPetActionUseCase @Inject constructor(
             is DomainResult.Failure -> statsResult
             is DomainResult.Success -> petRepository.updateCriticalState(petId, newState)
         }
+    }
+    /**
+     * Защита от случайной смерти + право на спасение (согласовано с владельцем):
+     * — действие, поднимающее САМЫЙ НИЗКИЙ стат, разрешено всегда (спасение),
+     *   даже если другой стат просядет — это осознанный выбор игрока;
+     * — иначе блок, если действие ухудшает стат, уже находящийся в опасной зоне,
+     *   или опускает любой стат в опасную зону (<= deathPreventionThreshold).
+     *
+     * Заменяет clamp «все статы >= 1»: clamp молча искажал стоимость действий
+     * и позволял воскресить уже фактически мёртвого пета последним кликом.
+     */
+    private fun isActionAllowed(
+        before: PetStats,
+        after: PetStats,
+        action: PetAction,
+        config: GameBalanceConfig
+    ): Boolean {
+        val threshold = config.deathPreventionThreshold
+        val lowest = minOf(before.hunger, before.energy, before.cleanliness, before.happiness)
+        val [primaryBefore, primaryAfter] = when (action) {
+            PetAction.Feed -> before.hunger to after.hunger
+            PetAction.Rest -> before.energy to after.energy
+            PetAction.Clean -> before.cleanliness to after.cleanliness
+            PetAction.Play -> before.happiness to after.happiness
+        }
+        return primaryBefore == lowest && primaryAfter > primaryBefore || !(after.hunger <= threshold && after.hunger < before.hunger ||
+                after.energy <= threshold && after.energy < before.energy ||
+                after.cleanliness <= threshold && after.cleanliness < before.cleanliness ||
+                after.happiness <= threshold && after.happiness < before.happiness)
     }
 }

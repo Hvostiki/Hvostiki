@@ -51,7 +51,7 @@ class PetSyncManager @Inject constructor(
         if (local == null || remote.updatedAt > local.updatedAt) remote else local
 
     private fun isLocalNewer(local: PetEntity, remote: PetEntity): Boolean =
-        if (local.versionMs > 0 && remote.versionMs > 0) local.versionMs > remote.versionMs
+        if (local.versionMs > 0 && remote.versionMs > 0 && local.versionMs != remote.versionMs) local.versionMs > remote.versionMs
         else local.updatedAt > remote.updatedAt
 
     suspend fun resolveConflict(

@@ -13,6 +13,8 @@ import com.bobryanskiy.hvostiki.core.notification.NotificationHelper
 import com.bobryanskiy.hvostiki.core.notification.NotificationStringResolver
 import com.bobryanskiy.hvostiki.feature.pet.domain.PetRepository
 import com.bobryanskiy.hvostiki.feature.pet.domain.usecase.CalculateLiveStatsUseCase
+import com.bobryanskiy.hvostiki.feature.pet.domain.usecase.CheckPetLifeDecayUseCase
+import com.bobryanskiy.hvostiki.feature.pet.domain.usecase.HandlePetDeathUseCase
 import com.bobryanskiy.hvostiki.feature.pet.domain.usecase.PreparePetNotificationUseCase
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -30,9 +32,9 @@ class CriticalStateReceiver : BroadcastReceiver() {
     @Inject
     lateinit var prepareNotificationUseCase: PreparePetNotificationUseCase
     @Inject
-    lateinit var calculateLiveStatsUseCase: CalculateLiveStatsUseCase
+    lateinit var checkPetLifeDecayUseCase: CheckPetLifeDecayUseCase
     @Inject
-    lateinit var clock: Clock
+    lateinit var handlePetDeathUseCase: HandlePetDeathUseCase
     @Inject
     lateinit var notificationStringResolver: NotificationStringResolver
     @Inject
@@ -74,8 +76,7 @@ class CriticalStateReceiver : BroadcastReceiver() {
 
                         val notificationsEnabled =
                             settingsRepository.observeNotificationsEnabled().first()
-                        val live = calculateLiveStatsUseCase(pet, clock.currentTimeMillis())
-
+                        val decay = checkPetLifeDecayUseCase(pet)
                         suspend fun show(notification: PetNotification) {
                             notificationHelper.showPetNotification(
                                 NotificationHelper.NotificationData(
@@ -89,16 +90,22 @@ class CriticalStateReceiver : BroadcastReceiver() {
                             )
                             logger.d(TAG, "✅ Notification shown for ${notification.petName}")
                         }
-                        if (live.lifeState.isTerminal()) {
-                            petRepository.updateCriticalState(petId, live.lifeState)
+                        if (decay.hasChanged && decay.newState.isTerminal()) {
+                            petRepository.settleDecay(petId, decay.settledStats, decay.newState)
+                            handlePetDeathUseCase(decay.pet)
                             petAlarmManager.cancelCheck(petId)
-                            if (notificationsEnabled) show(prepareNotificationUseCase.deathEvent(live))
+                            if (notificationsEnabled) show(prepareNotificationUseCase.deathEvent(decay.pet))
+                            return@launch
+                        }
+                        val notification = prepareNotificationUseCase(decay.pet)
+                        if (notification.shouldShow && notificationsEnabled) {
+                            show(notification)
                         } else {
                             logger.d(TAG, "⏭️ Notification not needed for ${pet.profile.name}")
                         }
                         petAlarmManager.scheduleSmartAlarm(
                             petId = petId,
-                            pet = live,
+                            pet = decay.pet,
                             notificationsEnabled = notificationsEnabled
                         )
                     }

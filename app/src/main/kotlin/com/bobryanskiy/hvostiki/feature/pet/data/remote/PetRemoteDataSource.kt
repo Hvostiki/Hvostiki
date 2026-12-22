@@ -27,7 +27,6 @@ interface PetRemoteDataSource {
         happinessAnchor: Long,
         updatedAt: Long
     )
-
     suspend fun updatePetLifeState(
         petId: String,
         status: String,
@@ -35,7 +34,7 @@ interface PetRemoteDataSource {
         diedAt: Long?,
         updatedAt: Long
     )
-
+    suspend fun updatePetStatsAndLifeState(petId: String, stats: StatsDto, lifeState: LifeStateDto)
     suspend fun updatePetPairId(petId: String, pairId: String?, updatedAt: Long)
     suspend fun updatePetName(petId: String, name: String, updatedAt: Long)
 

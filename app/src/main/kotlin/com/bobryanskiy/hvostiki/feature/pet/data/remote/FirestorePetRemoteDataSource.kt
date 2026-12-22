@@ -105,6 +105,28 @@ class FirestorePetRemoteDataSource @Inject constructor(
         ).await()
     }
 
+    override suspend fun updatePetStatsAndLifeState(petId: String, stats: StatsDto, lifeState: LifeStateDto) {
+        db.collection(PetKeys.PETS).document(petId).update(
+            mapOf(
+                PetKeys.STATS to mapOf(
+                    PetKeys.STATS_HUNGER to stats.hunger,
+                    PetKeys.STATS_ENERGY to stats.energy,
+                    PetKeys.STATS_CLEANLINESS to stats.cleanliness,
+                    PetKeys.STATS_HAPPINESS to stats.happiness,
+                    PetKeys.STATS_HUNGER_ANCHOR to stats.hungerAnchor,
+                    PetKeys.STATS_ENERGY_ANCHOR to stats.energyAnchor,
+                    PetKeys.STATS_CLEANLINESS_ANCHOR to stats.cleanlinessAnchor,
+                    PetKeys.STATS_HAPPINESS_ANCHOR to stats.happinessAnchor,
+                    PetKeys.STATS_UPDATED_AT to stats.updatedAt,
+                    PetKeys.STATS_VERSION to FieldValue.serverTimestamp()
+                ),
+                "${PetKeys.LIFE_STATE}.${PetKeys.LIFE_STATE_STATUS}" to lifeState.lifeStatus,
+                "${PetKeys.LIFE_STATE}.${PetKeys.LIFE_STATE_DEATH_CAUSE}" to lifeState.deathCause,
+                "${PetKeys.LIFE_STATE}.${PetKeys.LIFE_STATE_DIED_AT}" to lifeState.diedAt
+            )
+        ).await()
+    }
+
     override suspend fun updatePetPairId(petId: String, pairId: String?, updatedAt: Long) {
         db.collection(PetKeys.PETS).document(petId).update(
             mapOf(

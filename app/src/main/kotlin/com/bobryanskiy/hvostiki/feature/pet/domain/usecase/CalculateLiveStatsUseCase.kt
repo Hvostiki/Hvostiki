@@ -41,4 +41,17 @@ class CalculateLiveStatsUseCase @Inject constructor(
 
         return pet.copy(stats = newStats)
     }
+
+    /**
+     * Decay для персистенса: значения уменьшены, якоря сдвинуты на потреблённое
+     * время. Используется при фиксации смерти и любых записях decay в БД,
+     * иначе следующий пересчёт вычтет те же очки повторно (двойной decay).
+     */
+    fun settle(pet: Pet, currentTime: Long): Pet {
+        val decayed = invoke(pet, currentTime)
+        if (decayed.lifeState.isTerminal()) return decayed
+        return decayed.copy(
+            stats = decayed.stats.settleAnchors(currentTime, balanceConfigRepository.get())
+        )
+    }
 }

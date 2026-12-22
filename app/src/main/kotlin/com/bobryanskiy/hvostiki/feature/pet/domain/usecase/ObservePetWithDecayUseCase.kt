@@ -45,9 +45,8 @@ class ObservePetWithDecayUseCase @Inject constructor(
                     TAG,
                     "🔄 State changed: ${pet.lifeState.status} → ${decayResult.newState.status}"
                 )
-                petRepository.updateCriticalState(petId, decayResult.newState)
+                petRepository.settleDecay(petId, decayResult.settledStats, decayResult.newState)
             }
-
             decayResult.pet
         }
 }

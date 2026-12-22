@@ -35,15 +35,16 @@ data class PetStats(
         currentTime: Long,
         config: GameBalanceConfig
     ): PetStats {
-
-        val base = copy(
-            hungerAnchor = hungerAnchor + DecayMath.consumedMs(hungerAnchor, currentTime, config.secondsPerHungerPoint),
-            energyAnchor = energyAnchor + DecayMath.consumedMs(energyAnchor, currentTime, config.secondsPerEnergyPoint),
-            cleanlinessAnchor = cleanlinessAnchor + DecayMath.consumedMs(cleanlinessAnchor, currentTime, config.secondsPerCleanlinessPoint),
-            happinessAnchor = happinessAnchor + DecayMath.consumedMs(happinessAnchor, currentTime, config.secondsPerHappinessPoint)
-        )
+        val base = settleAnchors(currentTime, config)
         return base.whenApply(action, currentTime, config)
     }
+
+    fun settleAnchors(currentTime: Long, config: GameBalanceConfig): PetStats = copy(
+        hungerAnchor = hungerAnchor + DecayMath.consumedMs(hungerAnchor, currentTime, config.secondsPerHungerPoint),
+        energyAnchor = energyAnchor + DecayMath.consumedMs(energyAnchor, currentTime, config.secondsPerEnergyPoint),
+        cleanlinessAnchor = cleanlinessAnchor + DecayMath.consumedMs(cleanlinessAnchor, currentTime, config.secondsPerCleanlinessPoint),
+        happinessAnchor = happinessAnchor + DecayMath.consumedMs(happinessAnchor, currentTime, config.secondsPerHappinessPoint)
+    )
 
     private fun whenApply(
         action: PetAction,

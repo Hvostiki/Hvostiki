@@ -54,6 +54,40 @@ interface PetDao {
 
     @Query("""
         UPDATE ${PetColumns.PETS} SET 
+            ${PetColumns.HUNGER} = :hunger,
+            ${PetColumns.ENERGY} = :energy,
+            ${PetColumns.CLEANLINESS} = :cleanliness,
+            ${PetColumns.HAPPINESS} = :happiness,
+            ${PetColumns.HUNGER_ANCHOR} = :hungerAnchor,
+            ${PetColumns.ENERGY_ANCHOR} = :energyAnchor,
+            ${PetColumns.CLEANLINESS_ANCHOR} = :cleanlinessAnchor,
+            ${PetColumns.HAPPINESS_ANCHOR} = :happinessAnchor,
+            ${PetColumns.LIFE_STATUS} = :status,
+            ${PetColumns.DEATH_CAUSE} = :deathCause,
+            ${PetColumns.DIED_AT} = :diedAt,
+            ${PetColumns.UPDATED_AT} = :timestamp,
+            ${PetColumns.SYNC_STATUS} = :syncStatus
+        WHERE ${PetColumns.ID} = :petId
+    """)
+    suspend fun updateStatsAndLifeState(
+        petId: String,
+        hunger: Int,
+        energy: Int,
+        cleanliness: Int,
+        happiness: Int,
+        hungerAnchor: Long,
+        energyAnchor: Long,
+        cleanlinessAnchor: Long,
+        happinessAnchor: Long,
+        status: PetLifeStatus,
+        deathCause: DeathCause?,
+        diedAt: Long?,
+        timestamp: Long,
+        syncStatus: SyncStatus
+    )
+
+    @Query("""
+        UPDATE ${PetColumns.PETS} SET 
             ${PetColumns.LIFE_STATUS} = :status,
             ${PetColumns.DEATH_CAUSE} = :deathCause,
             ${PetColumns.DIED_AT} = :diedAt,
